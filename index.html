@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#151314">
+<title>Life RPG</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root{--bg:#151314;--sf:#1f1c1d;--bd:#322d2f;--red:#9b1f2a;--red2:#c2303d;--tx:#ece6e4;--mu:#8f8588;
+--serif:Georgia,"Times New Roman",serif;--sans:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;background:var(--bg);color:var(--tx);font:16px/1.45 var(--sans)}
+#app{max-width:520px;margin:0 auto;padding:max(16px,env(safe-area-inset-top)) 16px 96px}
+h1{font:600 22px var(--serif);margin:4px 0 14px}
+h2{font:600 17px var(--serif);margin:22px 0 8px}
+.card{background:var(--sf);border:1px solid var(--bd);border-radius:10px;padding:14px;margin-bottom:10px}
+.lvl{display:flex;align-items:baseline;gap:10px}
+.lvl b{font:700 54px/1 var(--serif);color:var(--red2)}
+.mu{color:var(--mu);font-size:14px}
+.bar{height:8px;background:#2a2527;border-radius:4px;overflow:hidden;margin:10px 0 4px}
+.bar i{display:block;height:100%;background:var(--red);transition:width .4s}
+.q{display:flex;align-items:center;gap:12px;padding:12px 14px;margin-bottom:8px;background:var(--sf);border:1px solid var(--bd);border-radius:10px}
+.q.done{opacity:.5}.q.done .n{text-decoration:line-through}
+.q.rem{border-left:3px solid var(--red2)}
+.chk{width:26px;height:26px;border:2px solid var(--red);border-radius:50%;flex:none;display:grid;place-items:center;background:none;color:#fff;font-size:15px}
+.q.done .chk{background:var(--red)}
+.mk{width:26px;flex:none;text-align:center;color:var(--mu);font-size:13px}
+.n{flex:1;min-width:0;overflow-wrap:anywhere}.xp{color:var(--red2);font-weight:600;font-size:14px}
+.del{background:none;border:0;color:var(--mu);font-size:15px;padding:6px}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:#100e0f;border-top:1px solid var(--bd);padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;padding:14px 0;background:none;border:0;color:var(--mu);font:inherit;font-size:13px}
+nav button.on{color:var(--tx);box-shadow:inset 0 2px var(--red)}
+input,select{width:100%;padding:12px;margin-bottom:8px;background:#100e0f;color:var(--tx);border:1px solid var(--bd);border-radius:8px;font:inherit}
+label{display:block;font-size:13px;color:var(--mu);margin:2px 0 4px}
+.btn{width:100%;padding:12px;background:var(--red);color:#fff;border:0;border-radius:8px;font:inherit;font-weight:600;margin-bottom:8px}
+.btn.alt{background:var(--sf);border:1px solid var(--bd)}
+.row{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid var(--bd);font-size:14px}
+.row:last-child{border:0}
+.empty{color:var(--mu);padding:12px 0}
+.cm{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.cm>button{background:var(--sf);border:1px solid var(--bd);color:var(--tx);border-radius:8px;width:44px;height:40px;font-size:18px}
+.cm>button:disabled{opacity:.3}
+.grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-bottom:12px}
+.grid .h{text-align:center;color:var(--mu);font-size:12px;padding:4px 0}
+.cell{aspect-ratio:1;background:var(--sf);border:1px solid var(--bd);border-radius:8px;color:var(--tx);font:inherit;font-size:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:0}
+.cell.t{border-color:var(--red2)}.cell.s{background:var(--red)}
+.dots{display:flex;gap:3px;height:6px}
+.dot{width:6px;height:6px;border-radius:50%;background:var(--mu)}.dot.quest{background:var(--red2)}
+.cell.s .dot{background:#fff}
+.hb{background:none;border:0;color:var(--tx);font:600 18px var(--serif);padding:8px 6px;border-bottom:1px dotted var(--mu)}
+.hb+.hb{margin-left:6px}
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.65);display:flex;align-items:flex-end;z-index:10}
+.sheet{width:100%;max-width:520px;margin:0 auto;background:var(--sf);border:1px solid var(--bd);border-radius:14px 14px 0 0;padding:16px 16px max(16px,env(safe-area-inset-bottom))}
+.ww{position:relative;margin-bottom:12px}
+.band{position:absolute;left:0;right:0;top:80px;height:40px;border-top:1px solid var(--red2);border-bottom:1px solid var(--red2);background:rgba(155,31,42,.15);pointer-events:none;border-radius:6px}
+.wheel{height:200px;overflow-y:auto;scroll-snap-type:y mandatory;scrollbar-width:none;overscroll-behavior:contain}
+.wheel::-webkit-scrollbar{display:none}
+.wi{height:40px;line-height:40px;text-align:center;scroll-snap-align:center;color:var(--mu);font-size:18px;cursor:pointer}
+.wi.off{opacity:.3}.wi.sel{color:var(--tx);font:700 22px/40px var(--serif)}
+.wsp{height:80px}
+@media (prefers-reduced-motion:reduce){.bar i{transition:none}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<nav id="nav"></nav>
+<script>
+/* ---------- Storage: tiny IndexedDB wrapper (offline, local) ---------- */
+const DB = {
+  open(){return new Promise((ok,no)=>{const r=indexedDB.open('liferpg',1);
+    r.onupgradeneeded=()=>r.result.createObjectStore('kv');
+    r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})},
+  async get(k){const d=await this.open();return new Promise(ok=>{const q=d.transaction('kv').objectStore('kv').get(k);q.onsuccess=()=>ok(q.result)})},
+  async set(k,v){const d=await this.open();return new Promise(ok=>{const t=d.transaction('kv','readwrite');t.objectStore('kv').put(v,k);t.oncomplete=ok})}
+};
+
+/* ---------- Date helpers (dates are 'YYYY-MM-DD' strings, local time) ---------- */
+const uid=()=>crypto.randomUUID();
+const pad=n=>String(n).padStart(2,'0');
+const dim=(y,m)=>new Date(y,m+1,0).getDate();
+const iso=(y,m,d)=>`${y}-${pad(m+1)}-${pad(d)}`;
+const today=()=>{const d=new Date();return iso(d.getFullYear(),d.getMonth(),d.getDate())};
+const P=s=>{const [y,m,d]=s.split('-').map(Number);return new Date(Date.UTC(y,m-1,d))};
+const addD=(s,n)=>{const d=P(s);d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10)};
+const diff=(a,b)=>Math.round((P(b)-P(a))/864e5);
+const weekKey=()=>{const t=today();return addD(t,-((P(t).getUTCDay()+6)%7))};
+const periodKey=t=>t==='daily'?today():t==='weekly'?weekKey():'once';
+const limits=()=>{const d=new Date(),y=d.getFullYear(),m=d.getMonth(),dd=d.getDate();
+  return[iso(y-3,m,Math.min(dd,dim(y-3,m))),iso(y+3,m,Math.min(dd,dim(y+3,m)))]};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $=id=>document.getElementById(id);
+const nice=s=>P(s).toLocaleDateString('en',{weekday:'long',day:'numeric',month:'long',year:'numeric',timeZone:'UTC'});
+const left=n=>n<=0?'Due today':n===1?'1 day left':n+' days left';
+
+/* ---------- Data ---------- */
+function seed(){
+  const A=['Vitality','Strength','Intelligence','Discipline','Charisma','Connection'].map(n=>({id:uid(),name:n}));
+  const a=n=>A.find(x=>x.name===n).id;
+  const q=(name,diff,attr,type='daily')=>({id:uid(),name,diff,attr:a(attr),type,doneKey:null});
+  return {version:2,character:{name:'Player',class:'All-Rounder',title:'Newcomer',stage:'Custom'},
+    xpTable:{Minor:5,Easy:10,Standard:15,Hard:20,Epic:30,Boss:50,Legendary:100},
+    attrs:A,events:[],
+    ledger:[{id:uid(),amount:30,source:'Starting XP',date:new Date().toISOString(),questId:null,attr:null,reason:'Initial configuration',type:'adjustment'}],
+    quests:[q('Brush teeth','Minor','Vitality'),q('Shower and skincare','Minor','Vitality'),
+      q('Study session','Standard','Intelligence'),q('Workout','Standard','Strength'),
+      q('Complete 3 study sessions this week','Hard','Discipline','weekly')]};
+}
+function migrate(){ // old saves get new fields, nothing is removed
+  if(!S.events)S.events=[];
+  S.version=2;
+}
+
+/* ---------- Progression engine (app owns XP, not AI) ---------- */
+const total=()=>S.ledger.reduce((s,e)=>s+e.amount,0);
+const need=l=>100+25*(l-1);
+function level(){let l=1,r=Math.max(0,total());while(r>=need(l)){r-=need(l);l++}return{l,r,n:need(l)}}
+function addXP(amount,source,questId,attr,reason,type){
+  S.ledger.push({id:uid(),amount,source,date:new Date().toISOString(),questId,attr,reason,type});
+}
+const isDone=q=>q.doneKey===periodKey(q.type);
+async function toggle(id){
+  const q=S.quests.find(x=>x.id===id),xp=S.xpTable[q.diff];
+  if(isDone(q)){addXP(-xp,q.name,q.id,q.attr,'Completion undone','correction');q.doneKey=null}
+  else{addXP(xp,q.name,q.id,q.attr,'Quest completed','quest');q.doneKey=periodKey(q.type)}
+  await save();render();
+}
+async function toggleEv(id,o){
+  const ev=S.events.find(x=>x.id===id),xp=S.xpTable[ev.diff];
+  if(ev.done[o]){addXP(-xp,ev.title,ev.id,ev.attr,'Completion undone','correction');delete ev.done[o]}
+  else{addXP(xp,ev.title,ev.id,ev.attr,'Calendar quest completed','quest');ev.done[o]=true}
+  await save();render();
+}
+const save=()=>DB.set('state',S);
+
+/* ---------- Calendar engine ---------- */
+// All dates an event happens on between from and to (inclusive)
+function occ(ev,from,to){
+  const s=ev.date,out=[];if(to<from)return out;
+  if(ev.repeat==='none'){if(s>=from&&s<=to)out.push(s);return out}
+  if(ev.repeat==='daily'){for(let d=s>from?s:from;d<=to;d=addD(d,1))out.push(d);return out}
+  if(ev.repeat==='weekly'){let d=s;if(d<from)d=addD(s,Math.ceil(diff(s,from)/7)*7);for(;d<=to;d=addD(d,7))out.push(d);return out}
+  const [sy,sm,sd]=s.split('-').map(Number);
+  for(let k=0;k<2000;k++){
+    const y=ev.repeat==='yearly'?sy+k:sy+Math.floor((sm-1+k)/12);
+    const m=ev.repeat==='yearly'?sm-1:(sm-1+k)%12;
+    const d=iso(y,m,Math.min(sd,dim(y,m)));
+    if(d>to)break;if(d>=from)out.push(d);
+  }
+  return out;
+}
+// Reminders visible now: from (event date - remind days) until the date passes
+function activeRem(){
+  const t=today(),out=[];
+  for(const ev of S.events){
+    if(ev.remind==null)continue;
+    const list=occ(ev,t,addD(t,ev.remind));
+    const o=ev.kind==='quest'?list.find(d=>!ev.done[d]):list[0];
+    if(o)out.push({ev,o,left:diff(t,o)});
+  }
+  return out.sort((a,b)=>a.left-b.left);
+}
+
+/* ---------- UI ---------- */
+let S,tab='home',cm=null,sel=today(),form=null,askDel=null,pendImp=null,note='';
+const delBtns=(id,k)=>askDel&&askDel.id===id?`<button class="del" data-yes="1" style="color:var(--red2)">Delete</button><button class="del" data-no="1">Cancel</button>`:`<button class="del" data-${k}="${id}" aria-label="Delete">✕</button>`;
+const TABS=[['home','Home'],['quests','Quests'],['cal','Calendar'],['char','Character'],['settings','Settings']];
+const MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
+const REP={none:'Once',daily:'Daily',weekly:'Weekly',monthly:'Monthly',yearly:'Yearly'};
+const attrName=id=>(S.attrs.find(a=>a.id===id)||{}).name||'General';
+const questRow=q=>`<div class="q ${isDone(q)?'done':''}"><button class="chk" data-t="${q.id}" aria-label="Complete ${esc(q.name)}">${isDone(q)?'✓':''}</button>
+<div class="n">${esc(q.name)}<div class="mu">${esc(attrName(q.attr))}</div></div><span class="xp">+${S.xpTable[q.diff]}</span></div>`;
+
+function remCard(r){
+  const {ev,o,left:n}=r,quest=ev.kind==='quest';
+  return `<div class="q rem">${quest?`<button class="chk" data-te="${ev.id}" data-o="${o}" aria-label="Complete ${esc(ev.title)}"></button>`:'<span class="mk">◆</span>'}
+  <div class="n">${esc(ev.title)}<div class="mu">${quest?esc(attrName(ev.attr))+' · +'+S.xpTable[ev.diff]+' XP':'Reminder'} · ${o}</div></div>
+  <span class="xp">${left(n)}</span></div>`;
+}
+
+function formHTML(){
+  const [mn,mx]=limits(),f=form,q=f.kind==='quest';
+  const opt=(v,t,c)=>`<option value="${v}" ${c==v?'selected':''}>${t}</option>`;
+  return `<div class="card" id="evf"><label>Title</label><input id="et" value="${esc(f.title)}" maxlength="80" placeholder="Event name">
+  <label>Date</label><input id="ed" type="date" value="${f.date}" min="${mn}" max="${mx}">
+  <label>Repeats</label><select id="er">${Object.entries(REP).map(([k,v])=>opt(k,v,f.repeat)).join('')}</select>
+  <label>Type</label><select id="ek">${opt('reminder','Simple reminder',f.kind)}${opt('quest','Quest (checkable, earns XP)',f.kind)}</select>
+  ${q?`<label>Category</label><select id="ea">${S.attrs.map(a=>opt(a.id,esc(a.name),f.attr)).join('')}</select>
+  <label>Difficulty</label><select id="ef">${Object.entries(S.xpTable).map(([k,v])=>opt(k,`${k} (${v} XP)`,f.diff)).join('')}</select>`:''}
+  <label>Remind me</label><select id="em">${opt('none','No reminder',f.rm)}${opt('0','On the day',f.rm)}${opt('1','1 day before',f.rm)}${opt('7','1 week before',f.rm)}${opt('30','1 month before (30 days)',f.rm)}${opt('custom','Custom',f.rm)}</select>
+  ${f.rm==='custom'?`<input id="ec" type="number" min="0" max="1095" value="${esc(f.custom)}" placeholder="Days before">`:''}
+  ${note?`<div style="color:var(--red2);font-size:14px;margin-bottom:8px">${esc(note)}</div>`:''}<button class="btn" id="saveev">${f.id?'Save changes':'Add event'}</button>${f.id?(askDel&&askDel.id===f.id?'<button class="btn" data-yes="1">Yes, delete this event</button><button class="btn alt" data-no="1">Keep it</button>':`<button class="btn alt" data-de="${f.id}">Delete event</button>`):''}<button class="btn alt" id="cancelev">Cancel</button></div>`;
+}
+function readForm(){
+  const f=form;f.title=$('et').value;f.date=$('ed').value||f.date;f.repeat=$('er').value;f.kind=$('ek').value;
+  if($('ea'))f.attr=$('ea').value;if($('ef'))f.diff=$('ef').value;f.rm=$('em').value;if($('ec'))f.custom=$('ec').value;
+}
+function openForm(ev){
+  note='';
+  const std=[0,1,7,30];
+  form=ev?{id:ev.id,title:ev.title,date:ev.date,repeat:ev.repeat,kind:ev.kind,attr:ev.attr||S.attrs[0].id,diff:ev.diff||'Standard',
+    rm:ev.remind==null?'none':std.includes(ev.remind)?String(ev.remind):'custom',custom:ev.remind==null?'3':String(ev.remind)}
+   :{id:null,title:'',date:sel,repeat:'none',kind:'reminder',attr:S.attrs[0].id,diff:'Standard',rm:'1',custom:'3'};
+}
+
+function openPick(kind){
+  const [mn,mx]=limits(),loY=+mn.slice(0,4),hiY=+mx.slice(0,4);
+  const lo=loY*12+(+mn.slice(5,7)-1),hi=hiY*12+(+mx.slice(5,7)-1);
+  const items=kind==='m'?MONTHS:Array.from({length:hiY-loY+1},(_,i)=>String(loY+i));
+  const off=i=>{const v=kind==='m'?cm.y*12+i:(loY+i)*12+cm.m;return v<lo||v>hi};
+  const start=kind==='m'?cm.m:cm.y-loY;
+  const ov=document.createElement('div');ov.className='ov';
+  ov.innerHTML=`<div class="sheet" role="dialog" aria-label="${kind==='m'?'Choose month':'Choose year'}"><div class="ww"><div class="band"></div><div class="wheel" id="wh"><div class="wsp"></div>${items.map((t,i)=>`<div class="wi ${off(i)&&kind==='m'?'off':''}" data-i="${i}">${t}</div>`).join('')}<div class="wsp"></div></div></div>
+  <button class="btn" id="pk-ok">Go to ${kind==='m'?'month':'year'}</button><button class="btn alt" id="pk-no">Cancel</button></div>`;
+  document.body.appendChild(ov);
+  const wh=ov.querySelector('#wh'),els=[...wh.querySelectorAll('.wi')];
+  const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+  const cur=()=>Math.max(0,Math.min(items.length-1,Math.round(wh.scrollTop/40)));
+  const mark=()=>{const c=cur();els.forEach((e,i)=>e.classList.toggle('sel',i===c))};
+  wh.addEventListener('scroll',mark);
+  wh.scrollTop=start*40;mark();
+  const close=()=>ov.remove();
+  ov.addEventListener('click',e=>{
+    const it=e.target.closest('.wi');
+    if(it)return wh.scrollTo({top:+it.dataset.i*40,behavior:calm?'auto':'smooth'});
+    if(e.target.id==='pk-ok'){
+      const c=cur();let v=kind==='m'?cm.y*12+c:(loY+c)*12+cm.m;
+      v=Math.max(lo,Math.min(hi,v));cm={y:Math.floor(v/12),m:v%12};close();render();
+    }else if(e.target.id==='pk-no'||e.target===ov)close();
+  });
+}
+function calHTML(){
+  const t=today(),[mn,mx]=limits(),[ty,tm]=t.split('-').map(Number);
+  if(!cm)cm={y:ty,m:tm-1};
+  const idx=cm.y*12+cm.m,lo=+mn.slice(0,4)*12+(+mn.slice(5,7)-1),hi=+mx.slice(0,4)*12+(+mx.slice(5,7)-1);
+  const first=iso(cm.y,cm.m,1),last=iso(cm.y,cm.m,dim(cm.y,cm.m)),off=(new Date(cm.y,cm.m,1).getDay()+6)%7;
+  const map={};
+  for(const ev of S.events)for(const d of occ(ev,first,last))(map[d]=map[d]||[]).push(ev);
+  let cells='MTWTFSS'.split('').map(c=>`<div class="h">${c}</div>`).join('')+'<span></span>'.repeat(off);
+  for(let d=1;d<=dim(cm.y,cm.m);d++){
+    const ds=iso(cm.y,cm.m,d),evs=map[ds]||[];
+    cells+=`<button class="cell ${ds===t?'t':''} ${ds===sel?'s':''}" data-day="${ds}" aria-label="${ds}">${d}<span class="dots">${evs.slice(0,3).map(e=>`<i class="dot ${e.kind}"></i>`).join('')}</span></button>`;
+  }
+  const dayEvs=S.events.filter(ev=>occ(ev,sel,sel).length);
+  const rows=dayEvs.map(ev=>{const q=ev.kind==='quest',dn=q&&ev.done[sel];
+    return `<div class="q ${dn?'done':''}">${q&&sel<=t?`<button class="chk" data-te="${ev.id}" data-o="${sel}" aria-label="Complete ${esc(ev.title)}">${dn?'✓':''}</button>`:'<span class="mk">◆</span>'}
+    <div class="n">${esc(ev.title)}<div class="mu">${REP[ev.repeat]} · ${q?esc(attrName(ev.attr))+' · +'+S.xpTable[ev.diff]+' XP':'Reminder'}</div></div>
+    <button class="del" data-ee="${ev.id}">Edit</button>${delBtns(ev.id,'de')}</div>`}).join('');
+  return `<h1>Calendar</h1><div class="cm"><button data-cm="-1" ${idx<=lo?'disabled':''} aria-label="Previous month">‹</button>
+  <span><button class="hb" data-pk="m" aria-label="Choose month">${MONTHS[cm.m]}</button><button class="hb" data-pk="y" aria-label="Choose year">${cm.y}</button></span>
+  <button data-cm="1" ${idx>=hi?'disabled':''} aria-label="Next month">›</button></div><div class="grid">${cells}</div>
+  <h2>${nice(sel)}</h2>${rows||'<div class="empty">Nothing planned for this day.</div>'}
+  ${form?formHTML():'<button class="btn" id="addev">Add event</button>'}`;
+}
+
+function render(){
+  const {l,r,n}=level(),app=$('app');
+  $('nav').innerHTML=TABS.map(([k,t])=>`<button class="${tab===k?'on':''}" data-tab="${k}">${t}</button>`).join('');
+  let h='';
+  if(tab==='home'){
+    const daily=S.quests.filter(q=>q.type==='daily'),weekly=S.quests.filter(q=>q.type==='weekly'),rem=activeRem();
+    h=`<h1>${esc(S.character.name)}</h1><div class="card"><div class="lvl"><b>${l}</b><div><div>${esc(S.character.title)}</div><div class="mu">${esc(S.character.class)}</div></div></div>
+    <div class="bar"><i style="width:${r/n*100}%"></i></div><div class="mu">${r} / ${n} XP to level ${l+1}</div></div>
+    ${rem.length?`<h2>Reminders</h2>${rem.map(remCard).join('')}`:''}
+    <h2>Today</h2>${daily.map(questRow).join('')||'<div class="empty">No daily quests yet. Add one in Quests.</div>'}
+    <h2>This week</h2>${weekly.map(questRow).join('')||'<div class="empty">No weekly quests yet.</div>'}`;
+  }
+  if(tab==='quests'){
+    h=`<h1>Quests</h1><div class="card"><input id="qn" placeholder="Quest name" maxlength="80">
+    <select id="qt"><option value="daily">Daily</option><option value="weekly">Weekly</option><option value="once">Side quest (one time)</option></select>
+    <select id="qd">${Object.entries(S.xpTable).map(([k,v])=>`<option value="${k}">${k} (${v} XP)</option>`).join('')}</select>
+    <select id="qa">${S.attrs.map(a=>`<option value="${a.id}">${esc(a.name)}</option>`).join('')}</select>
+    <button class="btn" id="add">Add quest</button></div>
+    ${S.quests.map(q=>`<div style="display:flex;align-items:center"><div style="flex:1">${questRow(q)}</div>${delBtns(q.id,'d')}</div>`).join('')}`;
+  }
+  if(tab==='cal')h=calHTML();
+  if(tab==='char'){
+    const per=id=>S.ledger.filter(e=>e.attr===id).reduce((s,e)=>s+e.amount,0);
+    h=`<h1>Character</h1><div class="card">${S.attrs.map(a=>`<div class="row"><span>${esc(a.name)}</span><span class="xp">${per(a.id)} XP</span></div>`).join('')}</div>
+    <h2>XP history</h2><div class="card">${S.ledger.slice(-15).reverse().map(e=>`<div class="row"><span>${esc(e.source)}<div class="mu">${e.date.slice(0,10)} · ${esc(e.type)}</div></span><span class="xp">${e.amount>0?'+':''}${e.amount}</span></div>`).join('')}</div>`;
+  }
+  if(tab==='settings'){
+    h=`<h1>Settings</h1><div class="card"><input id="cn" value="${esc(S.character.name)}" maxlength="30" aria-label="Character name">
+    <button class="btn" id="sn">Save name</button></div>
+    <h2>Backup</h2><div class="card"><button class="btn alt" id="exp">Export backup (JSON)</button>
+    <button class="btn alt" id="imp">Restore from backup</button><input type="file" id="file" accept=".json" hidden>
+    <div class="mu">Your data stays on this device. Export regularly and keep the file somewhere safe.</div></div>
+    ${pendImp?'<div class="card"><div style="margin-bottom:8px">Replace current data with this backup?</div><button class="btn" id="doimp">Yes, replace</button><button class="btn alt" id="noimp">Cancel</button></div>':''}`;
+  }
+  app.innerHTML=h;
+}
+
+const SEL='[data-pk],[data-yes],[data-no],[data-ownimp],#doimp,#noimp,[data-t],[data-tab],[data-d],[data-te],[data-day],[data-cm],[data-ee],[data-de],#add,#sn,#exp,#imp,#addev,#saveev,#cancelev';
+document.addEventListener('click',async e=>{
+  const t=e.target.closest(SEL);if(!t)return;const D=t.dataset;
+  if(t.id==='doimp'){S=pendImp;pendImp=null;migrate();await save();render()}
+  else if(t.id==='noimp'){pendImp=null;render()}
+  else if(D.yes){const a=askDel;askDel=null;
+    if(a.k==='de'){S.events=S.events.filter(x=>x.id!==a.id);if(form&&form.id===a.id)form=null}else S.quests=S.quests.filter(q=>q.id!==a.id);
+    await save();render()}
+  else if(D.no){askDel=null;render()}
+  else if(D.pk)openPick(D.pk)
+  else if(D.tab){tab=D.tab;askDel=null;render();window.scrollTo(0,0)}
+  else if(D.t)toggle(D.t);
+  else if(D.te)toggleEv(D.te,D.o);
+  else if(D.day){sel=D.day;render()}
+  else if(D.cm){const i=cm.y*12+cm.m+Number(D.cm);cm={y:Math.floor(i/12),m:i%12};render()}
+  else if(D.ee){askDel=null;openForm(S.events.find(x=>x.id===D.ee));render();window.scrollTo(0,document.body.scrollHeight)}
+  else if(D.de){askDel={id:D.de,k:'de'};render()}
+  else if(D.d){askDel={id:D.d,k:'d'};render()}
+  else if(t.id==='addev'){openForm(null);render();window.scrollTo(0,document.body.scrollHeight)}
+  else if(t.id==='cancelev'){form=null;note='';askDel=null;render()}
+  else if(t.id==='saveev'){
+    readForm();const f=form,[mn,mx]=limits();
+    const bad=m=>{note=m;render()};
+    if(!f.title.trim())return bad('Give the event a title.');
+    if(f.date<mn||f.date>mx)return bad('Dates can be at most 3 years in the past or future.');
+    let remind=null;
+    if(f.rm==='custom'){remind=Math.round(Number(f.custom));if(!(remind>=0&&remind<=1095))return bad('Enter between 0 and 1095 days.')}
+    else if(f.rm!=='none')remind=Number(f.rm);
+    const data={title:f.title.trim(),date:f.date,repeat:f.repeat,kind:f.kind,remind};
+    if(f.kind==='quest'){data.attr=f.attr;data.diff=f.diff}
+    if(f.id){Object.assign(S.events.find(x=>x.id===f.id),data)}
+    else S.events.push({id:uid(),done:{},...data});
+    sel=f.date;cm={y:+f.date.slice(0,4),m:+f.date.slice(5,7)-1};form=null;note='';await save();render();
+  }
+  else if(t.id==='add'){const name=$('qn').value.trim();if(!name)return;
+    S.quests.push({id:uid(),name,diff:$('qd').value,attr:$('qa').value,type:$('qt').value,doneKey:null});await save();render()}
+  else if(t.id==='sn'){S.character.name=$('cn').value.trim()||'Player';await save();render()}
+  else if(t.id==='exp'){const a=document.createElement('a');
+    a.href=URL.createObjectURL(new Blob([JSON.stringify(S,null,2)],{type:'application/json'}));
+    a.download='liferpg-backup-'+today()+'.json';a.click()}
+  else if(t.id==='imp')$('file').click();
+});
+document.addEventListener('change',async e=>{
+  if(e.target.closest('#evf')&&form){readForm();if(['ek','em'].includes(e.target.id))render();return}
+  if(e.target.id!=='file'||!e.target.files[0])return;
+  try{const d=JSON.parse(await e.target.files[0].text());
+    if(!d.ledger||!d.quests||!d.attrs)throw 0;
+    pendImp=d;render()}
+  catch{pendImp=null;tab='settings';render();$('app').insertAdjacentHTML('beforeend','<div class="card" style="color:var(--red2)">That file is not a valid Life RPG backup.</div>')}
+});
+
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+(async()=>{S=await DB.get('state');if(!S)S=seed();migrate();await save();render()})();
+</script>
+</body>
+</html>
