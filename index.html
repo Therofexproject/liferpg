@@ -132,6 +132,7 @@ button:active{transform:scale(.96)}
 .floatxp{position:fixed;font:700 18px var(--serif);pointer-events:none;z-index:30;white-space:nowrap;text-shadow:0 0 6px var(--bg),0 0 2px var(--bg);animation:floatup 1s ease-out forwards}
 .grow{transform-origin:180px 168px;animation:grow .7s cubic-bezier(.2,.9,.3,1) both}
 .lblin{animation:fade .6s .25s ease-out both}
+.skpanel{animation:popin .26s cubic-bezier(.2,.9,.3,1) both}
 .lvup{position:fixed;inset:0;display:grid;place-items:center;background:rgba(0,0,0,.55);z-index:40;animation:fade .2s ease-out}
 .lvbox{position:relative;text-align:center;background:var(--sf);border:1px solid var(--bd);border-radius:18px;padding:26px 48px}
 .lvbox>*{position:relative}
@@ -160,6 +161,16 @@ button:active{transform:scale(.96)}
 .rr{display:flex;align-items:center;gap:6px;padding:6px 8px 6px 4px;margin-bottom:6px;background:var(--sf);border:1px solid var(--bd);border-radius:10px}
 .rr.drag{box-shadow:0 8px 22px rgba(0,0,0,.45);border-color:var(--red2)}
 .grip{touch-action:none;cursor:grab;padding:8px 10px;font-size:22px;line-height:1;color:var(--mu);user-select:none;-webkit-user-select:none}
+.boss{display:flex;align-items:center;gap:12px;width:100%;text-align:left;color:var(--tx);font:inherit;padding:8px 14px;margin:8px 0 0}
+.boss .bn{font:600 16px var(--serif);overflow-wrap:anywhere}
+.ringw{flex:none;display:block;overflow:visible}
+.ringarc{transition:stroke-dashoffset .7s cubic-bezier(.2,.9,.3,1);transform:rotate(-90deg);transform-origin:32px 32px}
+.sword{position:fixed;left:0;top:0;z-index:35;pointer-events:none;width:40px;height:40px;will-change:transform}
+.sword svg{width:100%;height:100%;fill:var(--tx);stroke:var(--red2);stroke-width:1.2;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 0 6px var(--red2))}
+.reqrow{padding:8px 0;border-bottom:1px solid var(--bd)}.reqrow:last-of-type{border-bottom:0}
+.reqrow .top{display:flex;justify-content:space-between;gap:10px;font-size:14px}
+.reqrow .bar{margin:6px 0 0}
+.reqrow.ok .t{color:var(--mu);text-decoration:line-through}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-delay:0s!important;transition-duration:.01ms!important}}
 </style>
 </head>
@@ -220,7 +231,9 @@ const ICONS={heart:'<path d="M12 20.5l-1.3-1.2C6 15 3 12.2 3 8.8 3 6.3 5 4.5 7.4
 function migrate(){ // old saves get new fields, nothing is removed
   if(!S.events)S.events=[];
   if(!S.reviews)S.reviews={};
+  if(!S.bossHist)S.bossHist=[];
   if(!S.levelCurve)S.levelCurve={base:100,growth:1.1};
+  if(!S.skillCurve)S.skillCurve={base:60,growth:1.06};
   if(S.levelCurve.growth===1.12&&!S.levelCurve.edited)S.levelCurve.growth=1.1;
   if(!S.streak)S.streak={count:0,best:0,last:null,saver:0,consec:0};
   if(!S.streakTiers)S.streakTiers=[[30,60],[20,40],[10,20],[5,10],[1,5]]; // [streak days, Discipline XP]
@@ -234,7 +247,10 @@ const total=()=>S.ledger.reduce((s,e)=>s+e.amount,0);
 const xpOf=d=>d&&S.xpTable[d]?S.xpTable[d]:0; // 'None' (or missing) = 0 XP
 // XP needed for the next level grows exponentially: base x growth^(level-1). Both numbers live in S.levelCurve (changeable later).
 const need=l=>Math.round(S.levelCurve.base*Math.pow(S.levelCurve.growth,l-1));
-const lvOf=t=>{let l=1,r=Math.max(0,t);while(r>=need(l)){r-=need(l);l++}return{l,r,n:need(l)}};
+const lvOf=(t,nf=need)=>{let l=1,r=Math.max(0,t);while(r>=nf(l)){r-=nf(l);l++}return{l,r,n:nf(l)}};
+// Skills use their own, gentler curve (each skill only gets the XP of its own quests)
+const skNeed=l=>Math.round(S.skillCurve.base*Math.pow(S.skillCurve.growth,l-1));
+const skLv=a=>lvOf(skXP(a),skNeed);
 const level=()=>lvOf(total());
 function settle(){ // reminders with XP pay out the day after they happen (never backfilled before they were created)
   const t=today();let ch=false;
@@ -356,7 +372,7 @@ function activeRem(){
 }
 
 /* ---------- UI ---------- */
-let S,qf=null,reorder=false,popAnim=false,tabAnim=false,fx=null,shownLevel=null,barPrev={},tab='home',charOpen=false,weekOff=0,rev=null,cm=null,sel=today(),form=null,askDel=null,pendImp=null,note='',qOpen=false;
+let S,skSel=null,qf=null,reorder=false,popAnim=false,tabAnim=false,fx=null,shownLevel=null,barPrev={},tab='home',charOpen=false,weekOff=0,rev=null,cm=null,sel=today(),form=null,askDel=null,pendImp=null,note='',qOpen=false;
 const delBtns=(id,k)=>askDel&&askDel.id===id?`<button class="del" data-yes="1" style="color:var(--red2)">Delete</button><button class="del" data-no="1">Cancel</button>`:`<button class="del" data-${k}="${id}" aria-label="Delete">✕</button>`;
 const IC={home:'<path d="M3 11l9-8 9 8v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/>',
 quests:'<path d="M9 6h11M9 12h11M9 18h11M3.5 6l1.2 1.2L7 4.8M3.5 12l1.2 1.2L7 10.8M3.5 18l1.2 1.2L7 16.8"/>',
@@ -397,6 +413,16 @@ function formHTML(){
   ${f.rm==='custom'?`<input id="ec" type="number" min="0" max="1095" value="${esc(f.custom)}" placeholder="Days before the event">`:''}
   ${note?`<div style="color:var(--red2);font-size:14px;margin-bottom:8px">${esc(note)}</div>`:''}<button class="btn" id="saveev">${f.id?'Save changes':'Add event'}</button>${f.id?(askDel&&askDel.id===f.id?'<button class="btn" data-yes="1">Yes, delete this event</button><button class="btn alt" data-no="1">Keep it</button>':`<button class="btn alt" data-de="${f.id}">Delete event</button>`):''}<button class="btn alt" id="cancelev">Cancel</button></div>`;
 }
+function skillDetail(){
+  const a=S.attrs.find(x=>x.id===skSel);
+  if(!a)return `<div class="mu" style="text-align:center;margin:0 0 10px">Tap a skill to see its XP</div>`;
+  const xp=skXP(a),{l,r,n}=skLv(a),c=sc(a.color);
+  return `<div class="card skpanel" style="margin:0 0 10px;border-color:${c}"><div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[a.icon]||ICONS.dot}</svg>
+  <b style="font-family:var(--serif);font-size:17px">${esc(a.name)}</b><span style="margin-left:auto;font-weight:700;color:${c}">Level ${l}</span></div>
+  <div class="bar" style="margin-top:0"><i style="width:${r/n*100}%;background:${c}"></i></div>
+  <div style="margin-top:6px">${r} / ${n} XP · <b>${n-r} XP</b> to level ${l+1}</div><div class="mu">${xp} XP earned in total</div></div>`;
+}
 function charHTML(){
   const {l,r,n}=level(),done=Math.max(0,S.ledger.filter(e=>e.type==='quest').length-S.ledger.filter(e=>e.type==='correction').length);
   return `<div class="ov c" id="charov"><div class="modal"><div class="card" role="dialog" aria-label="Character details">
@@ -404,7 +430,7 @@ function charHTML(){
   <div class="bar" style="margin-top:12px"><i data-bar="cd" data-to="${r/n*100}" style="width:${r/n*100}%"></i></div><div class="mu">${r} / ${n} XP · ${n-r} XP to level ${l+1}</div>
   <div class="mu" style="margin-bottom:10px">Streak ${S.streak.count} · Best ${S.streak.best} · ${S.streak.saver?'Streak saver ready':'Saver in '+(3-S.streak.consec)+' more day'+(3-S.streak.consec===1?'':'s')}</div>
   <div class="stats"><div class="stat"><b data-count="${total()}">${total()}</b><span>Total XP</span></div><div class="stat"><b data-count="${done}">${done}</b><span>Quests done</span></div><div class="stat"><b data-count="${Object.keys(S.reviews).length}">${Object.keys(S.reviews).length}</b><span>Reviews</span></div></div>
-  ${radar()}<button class="btn alt" id="charclose">Close</button></div></div></div>`;
+  <div id="skwrap">${radar()}${skillDetail()}</div><button class="btn alt" id="charclose">Close</button></div></div></div>`;
 }
 function readQf(){if(!qf||!$('qn'))return;qf.name=$('qn').value;qf.type=$('qt').value;qf.diff=$('qd').value;qf.attr=$('qa').value;qf.target=$('qc').value}
 function qFormHTML(){
@@ -462,7 +488,7 @@ const ld=e=>{const d=new Date(e.date);return iso(d.getFullYear(),d.getMonth(),d.
 const short=d=>P(d).toLocaleDateString('en',{day:'numeric',month:'short',timeZone:'UTC'});
 function weekStats(start){
   const days=Array.from({length:7},(_,i)=>addD(start,i)),end=days[6];
-  const es=S.ledger.filter(e=>['quest','correction','review','reminder','checkin'].includes(e.type)&&ld(e)>=start&&ld(e)<=end);
+  const es=S.ledger.filter(e=>['quest','correction','review','reminder','checkin','boss'].includes(e.type)&&ld(e)>=start&&ld(e)<=end);
   const perDay=days.map(d=>es.filter(e=>ld(e)===d).reduce((a,e)=>a+e.amount,0));
   const perAttr={};es.forEach(e=>{if(e.attr)perAttr[e.attr]=(perAttr[e.attr]||0)+e.amount});
   const done=Math.max(0,es.filter(e=>e.type==='quest').length-es.filter(e=>e.type==='correction').length);
@@ -499,20 +525,22 @@ const sc=c=>{ // keep skill colors readable on light themes
   if(!themeOf(S.theme).light)return c;
   const n=parseInt(c.slice(1),16);return '#'+[16,8,0].map(b=>Math.round(((n>>b)&255)*.62).toString(16).padStart(2,'0')).join('');
 };
+const skXP=a=>S.ledger.filter(e=>e.attr===a.id).reduce((t,e)=>t+e.amount,0);
 function radar(){
   const A=S.attrs,n=A.length,cx=180,cy=168,R=92;
-  const lv=A.map(a=>lvOf(S.ledger.filter(e=>e.attr===a.id).reduce((s,e)=>s+e.amount,0)).l);
+  const lv=A.map(a=>skLv(a).l);
   const mx=Math.max(5,...lv),frac=l=>.22+.78*(l-1)/(mx-1),ang=i=>(-90+360*i/n)*Math.PI/180;
   const pt=(i,k)=>[cx+R*k*Math.cos(ang(i)),cy+R*k*Math.sin(ang(i))];
   const f=v=>v.toFixed(1),pts=k=>A.map((_,i)=>pt(i,k(i)).map(f).join(',')).join(' ');
   let g=[.25,.5,.75,1].map(k=>`<polygon points="${pts(()=>k)}" fill="none" style="stroke:var(--bd)"/>`).join('');
   g+=A.map((a,i)=>{const[x,y]=pt(i,1);return `<line x1="${cx}" y1="${cy}" x2="${f(x)}" y2="${f(y)}" stroke="${sc(a.color)}" stroke-opacity=".5"/>`}).join('');
-  g+=`<g class="grow"><polygon points="${pts(i=>frac(lv[i]))}" stroke-width="2" stroke-linejoin="round" style="fill:color-mix(in srgb,var(--red) 30%,transparent);stroke:var(--red2)"/>`;
+  g+=`<g class="${popAnim?'grow':''}"><polygon points="${pts(i=>frac(lv[i]))}" stroke-width="2" stroke-linejoin="round" style="fill:color-mix(in srgb,var(--red) 30%,transparent);stroke:var(--red2)"/>`;
   g+=A.map((a,i)=>{const[x,y]=pt(i,frac(lv[i]));return `<circle cx="${f(x)}" cy="${f(y)}" r="4.5" fill="${sc(a.color)}" stroke-width="1.5" style="stroke:var(--bg)"/>`}).join('')+'</g>';
-  g+='<g class="lblin">'+A.map((a,i)=>{const[vx,vy]=pt(i,1),bx=vx+Math.cos(ang(i))*44,by=vy+Math.sin(ang(i))*30;
-    return `<svg x="${f(bx-8)}" y="${f(by-22)}" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="${sc(a.color)}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICONS[a.icon]||ICONS.dot}</svg>
+  g+=`<g class="${popAnim?'lblin':''}">`+A.map((a,i)=>{const[vx,vy]=pt(i,1),bx=vx+Math.cos(ang(i))*44,by=vy+Math.sin(ang(i))*30;
+    const on=skSel===a.id;
+    return `<g data-sk="${a.id}" role="button" aria-label="${esc(a.name)}, level ${lv[i]}" aria-pressed="${on}" style="cursor:pointer"><rect x="${f(bx-46)}" y="${f(by-27)}" width="92" height="52" rx="9" style="fill:${on?`color-mix(in srgb,${sc(a.color)} 18%,transparent)`:'transparent'};stroke:${on?sc(a.color):'transparent'}"/><svg x="${f(bx-8)}" y="${f(by-22)}" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="${sc(a.color)}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICONS[a.icon]||ICONS.dot}</svg>
     <text x="${f(bx)}" y="${f(by+2)}" text-anchor="middle" font-size="13" style="fill:var(--tx)">${esc(a.name)}</text>
-    <text x="${f(bx)}" y="${f(by+16)}" text-anchor="middle" font-size="13" font-weight="700" fill="${sc(a.color)}" data-count="${lv[i]}" data-from="1" data-pre="Lv ">Lv ${lv[i]}</text>`}).join('')+'</g>';
+    <text x="${f(bx)}" y="${f(by+16)}" text-anchor="middle" font-size="13" font-weight="700" fill="${sc(a.color)}" data-count="${lv[i]}" data-from="1" data-pre="Lv ">Lv ${lv[i]}</text></g>`}).join('')+'</g>';
   return `<svg viewBox="0 0 360 320" width="100%" role="img" aria-label="Skill levels: ${A.map((a,i)=>esc(a.name)+' '+lv[i]).join(', ')}" style="display:block;font-family:var(--sans)">${g}</svg>`;
 }
 function calHTML(){
@@ -565,11 +593,175 @@ function animBars(){ // XP bars slide from their old value; a level-up fills to 
     else el.style.width=to+'%';
   });
 }
-function celebrate(lv){
+
+/* ---------- Weekly boss: suggested automatically each Monday, damaged by what you do ---------- */
+const BOSS_ICONS={
+ eye:'<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+ golem:'<rect x="5" y="4" width="14" height="13" rx="2"/><path d="M8 9h3M13 9h3M9 13h6M8 17v4M16 17v4"/>',
+ demon:'<path d="M5 3c0 3.5 1.2 5.5 3.5 6.5M19 3c0 3.5-1.2 5.5-3.5 6.5M6.5 9.5h11V14c0 3.5-2.5 6-5.5 6s-5.5-2.5-5.5-6z"/><path d="M9 12.5l2 1M15 12.5l-2 1M10 17c1.3.8 2.7.8 4 0"/>',
+ crown:'<path d="M3 18l1.5-10 4.5 4 3-7 3 7 4.5-4L21 18z"/><path d="M3 21h18"/>',
+ wyrm:'<path d="M4 16c2-1 3-3 3-5 0-2 1.5-4 4-4s4.5 1.5 5 4l3-1-1.5 3 1.5 1-3 1c-1 3-4 5-8 5-2 0-3.5-1-4-3z"/><circle cx="14.5" cy="11" r=".9"/>',
+ ghost:'<path d="M5 20V11a7 7 0 0 1 14 0v9l-2.5-2-2.25 2L12 18l-2.25 2L7.5 18z"/><circle cx="9.5" cy="11" r="1.1"/><circle cx="14.5" cy="11" r="1.1"/>',
+ spider:'<circle cx="12" cy="13" r="3.5"/><circle cx="12" cy="8" r="2"/><path d="M9 11L4 7M8.5 13H3M9.5 15.5L5 20M15 11l5-4M15.5 13H21M14.5 15.5L19 20"/>',
+ skull:'<path d="M12 3C7.6 3 4.5 6 4.5 10c0 2.4 1 4 2.5 5.2V19h10v-3.8c1.5-1.2 2.5-2.8 2.5-5.2C19.5 6 16.4 3 12 3z"/><circle cx="9" cy="11" r="1.6"/><circle cx="15" cy="11" r="1.6"/><path d="M10.5 19v2M13.5 19v2"/>'};
+const SWORD='<svg viewBox="0 0 24 24"><path d="M12 1.5l2.2 3.3V14H9.8V4.8z"/><path d="M7.5 14h9M12 14v5.5M9.8 20h4.4"/></svg>';
+// pool = which requirements this kind of boss can ask for: [kind, skill name]
+const BOSS_THEMES=[
+ {id:'scholar',icon:'eye',c:'#4f9be8',names:['The Archivist','Professor Null','Examiner Vex','The Footnote Wraith','Lord of Errata','The Unread Tome','Dean of Dust','The Quill Phantom','Sir Syllabus'],
+  intro:['Knowledge is power. Prove you have some.','Its pages rustle with unanswered questions.','It feeds on every skipped study session.','Open the books, or it opens you.'],
+  pool:[['skillxp','Intelligence'],['skillq','Intelligence'],['quests'],['review'],['days'],['xp']]},
+ {id:'athlete',icon:'golem',c:'#e8704a',names:['The Iron Golem','Titan Slackjaw','The Rep Reaper','Gravity Warden','The Plateau Giant','Colossus of Rust','Sir Sandbag','The Lactic Lord'],
+  intro:['Its fists have never met a deadline.','It grows heavier every rest day.','Only sweat can crack that stone skin.','The weights are watching.'],
+  pool:[['skillxp','Strength'],['skillq','Strength'],['skillxp','Vitality'],['days'],['quests']]},
+ {id:'discipline',icon:'demon',c:'#e6b23c',names:['The Snooze King','Lord Procrastinus','The Slouch Demon','Warden of Later','The Tomorrow Fiend','Baron Excuse','The Drift Imp','Duke Distraction'],
+  intro:['Later, it whispers. Always later.','It hides inside five more minutes.','Every excuse you make makes it stronger.','Show up, and it shrinks.'],
+  pool:[['skillxp','Discipline'],['skillq','Discipline'],['days'],['quests'],['cal']]},
+ {id:'balance',icon:'crown',c:'#c070e6',names:['The Hollow Crown','Queen of Extremes','The Tipping King','Lord Lopsided','The Scale Tyrant','Emperor Imbalance','The Seesaw Sovereign'],
+  intro:['It rules wherever one thing swallows the rest.','Do a little of everything.','Balance is the only blade it fears.','A narrow week is a feast for it.'],
+  pool:[['spread'],['xp'],['quests'],['skillq','Vitality'],['skillxp','Connection'],['review']]},
+ {id:'grind',icon:'wyrm',c:'#4cc38a',names:['The Endless Wyrm','Hydra of Chores','The Backlog Dragon','Wyrm of Deadlines','The Gargantuan To-Do','Lindworm of Labor','The Mountain Drake'],
+  intro:['Cut one head and two more appear. Keep cutting.','It is made of a thousand small tasks.','Slow and steady wears down any scales.','Brute persistence is the way through.'],
+  pool:[['quests'],['xp'],['days'],['cal'],['skillxp','Discipline']]},
+ {id:'social',icon:'spider',c:'#3bc2cf',names:['The Silent Spider','Weaver of Distance','The Lonely Arachne','Dread Dialtone','The Unsent Message','Widow of Whispers','The Ghosted Queen'],
+  intro:['Its web is made of unanswered messages.','Reach out, and the threads snap.','It thrives where nobody calls.','Be present. It cannot stand that.'],
+  pool:[['skillxp','Connection'],['skillq','Connection'],['skillxp','Charisma'],['skillq','Charisma'],['spread'],['review']]},
+ {id:'reflection',icon:'ghost',c:'#8f8bd9',names:['The Mirror Wraith','Specter of Regret','The Foggy Shade','Haunt of Hindsight','The Unwritten Page','Phantom of Maybe','The Echo'],
+  intro:['It lives in the weeks nobody reviews.','Look back, and it loses its fog.','What you never wrote down, it remembers.','Name the week, and it fades.'],
+  pool:[['review'],['skillxp','Discipline'],['days'],['cal'],['spread'],['skillq','Discipline']]},
+ {id:'routine',icon:'skull',c:'#d96a7a',names:['The Bone Collector','Lord Skipped-Day','The Clockwork Skull','Warden of Habit','The Rust Skeleton','Baron Broken-Streak','The Gravedigger of Plans'],
+  intro:['It collects every habit you drop.','Small things, done daily, rattle its bones.','A skipped day is a gift to it.','Keep the routine and it crumbles.'],
+  pool:[['skillq','Vitality'],['skillxp','Vitality'],['days'],['quests'],['skillq','Discipline']]}
+];
+const EPITHETS=['of the Midnight Hour','the Unyielding','of a Thousand Excuses','the Relentless','of the Cold Dawn','the Ever-Hungry','of the Last Minute','the Restless','of Hollow Promises','the Ancient','of the Long Week','the Stubborn','of Silent Halls','the Merciless'];
+const RANKS=[{n:'Minion',m:.85,r:30,p:30},{n:'Elite',m:1,r:50,p:40},{n:'Champion',m:1.2,r:75,p:22},{n:'Legend',m:1.4,r:100,p:8}];
+const RC=2*Math.PI*28;
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const r5=x=>Math.round(x/5)*5;
+
+// Everything the boss cares about, read from the ledger for one Monday-Sunday week
+function weekData(start){
+  const end=addD(start,6),d={xp:0,quests:0,cal:0,xpA:{},qA:{},dayXP:{}};
+  for(const e of S.ledger){
+    if(!['quest','correction','review','reminder','checkin'].includes(e.type))continue;
+    const t=ld(e);if(t<start||t>end)continue;
+    d.xp+=e.amount;d.dayXP[t]=(d.dayXP[t]||0)+e.amount;
+    if(e.attr)d.xpA[e.attr]=(d.xpA[e.attr]||0)+e.amount;
+    if(e.type==='quest'||e.type==='correction'){const g=e.type==='quest'?1:-1;d.quests+=g;if(e.attr)d.qA[e.attr]=(d.qA[e.attr]||0)+g;if(S.events.some(v=>v.id===e.questId))d.cal+=g}
+  }
+  d.quests=Math.max(0,d.quests);d.days=Object.values(d.dayXP).filter(v=>v>0).length;
+  d.spread=Object.values(d.xpA).filter(v=>v>0).length;d.review=S.reviews[start]?1:0;return d;
+}
+const reqVal=(r,d)=>r.k==='quests'?d.quests:r.k==='xp'?d.xp:r.k==='skillxp'?(d.xpA[r.attr]||0):r.k==='skillq'?(d.qA[r.attr]||0):r.k==='days'?d.days:r.k==='spread'?d.spread:r.k==='cal'?d.cal:d.review;
+const reqText=r=>{const n=attrName(r.attr);return({quests:`Complete ${r.t} quests`,xp:`Earn ${r.t} XP`,skillxp:`Earn ${r.t} XP in ${n}`,skillq:`Complete ${r.t} ${n} quests`,days:`Be active on ${r.t} different days`,spread:`Earn XP in ${r.t} different skills`,cal:`Complete ${r.t} calendar quests`,review:'Write your weekly review'})[r.k]};
+function bossProg(b){const d=weekData(b.week);return b.reqs.map(r=>{const v=Math.max(0,reqVal(r,d));return{r,v,f:Math.min(1,v/r.t)}})}
+const bossHP=b=>b.status==='defeated'?0:Math.max(0,Math.round((100-bossProg(b).reduce((t,x)=>t+x.r.w*x.f,0))*10)/10);
+
+// Targets are scaled from your last two weeks (or from your quest list when there is no history yet)
+function bossCtx(){
+  const t=weekKey(),ps=[addD(t,-7),addD(t,-14)].map(weekData).filter(d=>d.xp>0);
+  const avg=f=>ps.length?ps.reduce((a,d)=>a+f(d),0)/ps.length:null;
+  const daily=S.quests.filter(q=>q.type==='daily'),dXP=daily.reduce((a,q)=>a+xpOf(q.diff),0),aq=avg(d=>d.quests),ax=avg(d=>d.xp),ad=avg(d=>d.days);
+  return{q:Math.max(6,Math.round(aq!=null?aq*1.1:daily.length*3.5)),xp:Math.max(60,ax!=null?ax*1.1:dXP*3.5),days:Math.min(6,Math.max(3,Math.round(ad!=null?ad+1:4))),
+    sx:id=>{const a=avg(d=>d.xpA[id]||0);return Math.max(20,a!=null?a*1.3:30)},sq:id=>{const a=avg(d=>d.qA[id]||0);return Math.max(2,a!=null?a*1.3:3)},cal:Math.max(1,Math.round(avg(d=>d.cal)||2))};
+}
+const hasQ=id=>S.quests.some(q=>q.attr===id)||S.events.some(e=>e.kind==='quest'&&e.attr===id);
+const hasXP=id=>{const a=S.attrs.find(x=>x.id===id);return !!a&&(a.name==='Discipline'||S.quests.some(q=>q.attr===id&&xpOf(q.diff)>0)||S.events.some(e=>e.attr===id&&xpOf(e.diff)>0))};
+function genBoss(){
+  const hist=S.bossHist||[],cur=S.boss,recent=hist.slice(-2).map(h=>h.theme).concat(cur?[cur.theme]:[]);
+  let themes=BOSS_THEMES.filter(t=>!recent.includes(t.id));if(!themes.length)themes=BOSS_THEMES;
+  const th=pick(themes),ctx=bossCtx();
+  let x=Math.random()*100,rk=RANKS[1];for(const k of RANKS){x-=k.p;if(x<=0){rk=k;break}}
+  const byName=n=>S.attrs.find(a=>a.name===n)||pick(S.attrs),hasCal=S.events.some(e=>e.kind==='quest'),spreadOK=S.attrs.filter(a=>hasXP(a.id)).length;
+  const cand=[],seen=new Set();
+  for(const [k,n] of th.pool){
+    const a=n?byName(n):null;
+    if(k==='skillxp'&&!hasXP(a.id))continue;if(k==='skillq'&&!hasQ(a.id))continue;
+    if(k==='cal'&&!hasCal)continue;if(k==='spread'&&spreadOK<3)continue;
+    const key=k+(a?a.id:'');if(seen.has(key))continue;seen.add(key);cand.push({k,attr:a?a.id:null});
+  }
+  for(const k of ['quests','xp','days'])if(cand.length<3&&!cand.some(c=>c.k===k))cand.push({k,attr:null});
+  const n=Math.min(cand.length,pick([2,3,3,3,4])),chosen=[],pool=[...cand];
+  while(chosen.length<n&&pool.length)chosen.push(pool.splice(Math.floor(Math.random()*pool.length),1)[0]);
+  const m=rk.m,w0=Math.floor(100/n);
+  const reqs=chosen.map((c,i)=>{
+    const t=c.k==='quests'?Math.max(4,Math.round(ctx.q*m)):c.k==='xp'?Math.max(40,r5(ctx.xp*m)):c.k==='skillxp'?Math.max(20,r5(ctx.sx(c.attr)*m)):c.k==='skillq'?Math.max(2,Math.round(ctx.sq(c.attr)*m)):
+      c.k==='days'?Math.min(7,Math.max(3,Math.round(ctx.days*(m>1.2?1.25:1)))):c.k==='spread'?Math.min(5,Math.max(3,Math.min(spreadOK,Math.round(3*m)+(m>1.2?1:0)))):c.k==='cal'?Math.max(1,Math.round(ctx.cal*m)):1;
+    return{id:uid(),k:c.k,attr:c.attr,t,w:w0+(i===0?100-w0*n:0)};
+  });
+  const used=hist.slice(-12).map(h=>h.name).concat(cur?[cur.name]:[]);let name='';
+  for(let i=0;i<8;i++){
+    const base=pick(th.names),ep=Math.random()<.4?pick(base.includes(' of ')?EPITHETS.filter(e=>e.startsWith('the ')):EPITHETS):'';   // no "of ... of ..." names
+    name=base+(ep?' '+ep:'');if(!used.includes(name))break}
+  return{id:uid(),week:weekKey(),theme:th.id,icon:th.icon,color:th.c,rank:rk.n,reward:rk.r,intro:pick(th.intro),name,reqs,status:'active'};
+}
+function syncBoss(){
+  const wk=weekKey();let ch=false;if(!S.bossHist)S.bossHist=[];
+  if(!S.boss||S.boss.week!==wk){
+    if(S.boss){S.bossHist.push({name:S.boss.name,theme:S.boss.theme,rank:S.boss.rank,week:S.boss.week,status:S.boss.status==='defeated'?'defeated':'escaped'});S.bossHist=S.bossHist.slice(-60)}
+    S.boss=genBoss();ch=true;
+  }
+  const b=S.boss;
+  if(b.status==='active'&&bossHP(b)<=0){b.status='defeated';b.defeatedOn=today();addXP(b.reward,'Boss: '+b.name,null,null,'Weekly boss defeated','boss');ch=true}
+  return ch;
+}
+const bossLeft=b=>{const n=diff(today(),addD(b.week,6));return n<=0?'last day':(n+1)+' days left'};
+const bossSub=(b,hp)=>b.status==='defeated'?`Defeated · +${b.reward} XP`:`${b.rank} · ${Math.round(hp)}% HP · ${bossLeft(b)}`;
+function ringHTML(b,hp,size,id){
+  const done=b.status==='defeated'&&hp<=0,col=sc(b.color);
+  return `<svg ${id?`id="${id}" `:''}class="ringw" width="${size}" height="${size}" viewBox="0 0 64 64" role="img" aria-label="Boss health ${Math.round(hp)} percent"><circle cx="32" cy="32" r="28" fill="none" stroke-width="5" style="stroke:var(--track)"/><circle class="ringarc" cx="32" cy="32" r="28" fill="none" stroke-width="5" stroke-linecap="round" stroke-dasharray="${RC.toFixed(2)}" stroke-dashoffset="${(done?0:RC*(1-hp/100)).toFixed(2)}" style="stroke:${done?'#4cc38a':'var(--red2)'}"/><svg x="17" y="17" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="${col}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="opacity:${done?.55:1}">${BOSS_ICONS[b.icon]}</svg></svg>`;
+}
+function bossCardHTML(){
+  const b=S.boss,hp=bossHP(b),shown=(bossId===b.id&&bossShown!=null)?bossShown:hp;
+  return `<button class="card boss" id="bossopen" aria-label="Weekly boss ${esc(b.name)}, ${Math.round(hp)} percent health">${ringHTML(b,shown,60,'bossring')}<div style="min-width:0;flex:1"><div class="bn">${esc(b.name)}</div><div class="mu" id="bosssub">${bossSub(b,shown)}</div></div></button>`;
+}
+function bossHTML(){
+  const b=S.boss,hp=bossHP(b),prog=bossProg(b),canRe=b.status==='active'&&hp>=99.9,hist=(S.bossHist||[]).slice(-5).reverse();
+  return `<div class="ov c" id="bossov"><div class="modal"><div class="card" role="dialog" aria-label="Weekly boss">
+  <div style="display:flex;align-items:center;gap:14px">${ringHTML(b,hp,84)}<div style="min-width:0"><div style="font:600 19px var(--serif);overflow-wrap:anywhere">${esc(b.name)}</div><div class="mu">${b.rank} boss · ${Math.round(hp)}% HP</div></div></div>
+  <div class="mu" style="font-style:italic;margin:10px 0 4px">“${esc(b.intro)}”</div>
+  ${prog.map(({r,v,f})=>`<div class="reqrow ${f>=1?'ok':''}"><div class="top"><span class="t">${reqText(r)}</span><b class="xp">${Math.min(v,r.t)}/${r.t}</b></div><div class="bar"><i style="width:${f*100}%"></i></div></div>`).join('')}
+  <div class="mu" style="margin:10px 0">${b.status==='defeated'?`Defeated · +${b.reward} XP claimed`:`Reward: +${b.reward} XP · ${bossLeft(b)}`}. A boss that gets away never costs you anything.</div>
+  ${canRe?'<button class="btn alt" id="bossreroll">Summon a different boss</button>':''}
+  ${hist.length?`<div class="mu" style="margin:6px 0 2px">Past bosses</div>${hist.map(h=>`<div class="row"><span>${esc(h.name)}</span><span class="${h.status==='defeated'?'xp':'mu'}">${h.status==='defeated'?'Defeated':'Escaped'}</span></div>`).join('')}`:''}
+  <button class="btn alt" id="bossclose" style="margin-top:8px">Close</button></div></div></div>`;
+}
+// ----- effects: a sword flies from your tap to the boss and the ring drains -----
+let bossId=null,bossShown=null,bossTarget=null,lastClick={x:0,y:0,t:0},bossOpen=false;
+function setRing(hp,done){
+  const arc=document.querySelector('#bossring .ringarc');if(!arc)return;
+  arc.style.strokeDashoffset=(done?0:RC*(1-hp/100)).toFixed(2);arc.style.stroke=done?'#4cc38a':'var(--red2)';
+}
+function setBossText(hp,b){const el=$('bosssub');if(el)el.textContent=bossSub(b,hp)}
+function floatAt(x,y,text,color){const d=document.createElement('div');d.className='floatxp';d.textContent=text;d.style.color=color;d.style.left=x+'px';d.style.top=y+'px';document.body.appendChild(d);setTimeout(()=>d.remove(),1100)}
+function playHit(b,from,to){
+  const done=b.status==='defeated',dmg=Math.max(1,Math.round(from-to));
+  const finish=()=>{
+    bossShown=to;const ring=$('bossring');setRing(to,false);setBossText(to,b);
+    if(ring&&!rm()){const r=ring.getBoundingClientRect();floatAt(r.left+r.width/2,r.top-2,'−'+dmg,'var(--red2)');
+      ring.animate([{transform:'none'},{transform:'translateX(-6px) rotate(-7deg)'},{transform:'translateX(6px) rotate(6deg)'},{transform:'translateX(-3px)'},{transform:'none'}],{duration:340});
+      const card=ring.closest('.boss');if(card)card.animate([{boxShadow:'0 0 0 0 transparent'},{boxShadow:'0 0 20px 4px rgba(194,48,61,.75)'},{boxShadow:'0 0 0 0 transparent'}],{duration:450})}
+    if(done)setTimeout(()=>{setRing(0,true);setBossText(0,b);celebrate('+'+b.reward,'Boss defeated!',b.name)},rm()?0:700);
+  };
+  const ring=$('bossring');if(rm()||!ring){finish();return}
+  const rr=ring.getBoundingClientRect(),tx=rr.left+rr.width/2,ty=rr.top+rr.height/2,fresh=Date.now()-lastClick.t<2500&&lastClick.x>0;
+  const ox=fresh?lastClick.x:innerWidth/2,oy=fresh?lastClick.y:innerHeight-40,h=20,ang=Math.atan2(ty-oy,tx-ox)*180/Math.PI+90;
+  const sw=document.createElement('div');sw.className='sword';sw.innerHTML=SWORD;document.body.appendChild(sw);
+  const at=(x,y,sc2)=>`translate(${x-h}px,${y-h}px) rotate(${ang}deg) scale(${sc2})`;
+  const a=sw.animate([{transform:at(ox,oy,.2),opacity:0},{transform:at(ox,oy,1.15),opacity:1,offset:.22},{transform:at(tx,ty,1),opacity:1}],{duration:640,easing:'cubic-bezier(.45,0,.85,.55)',fill:'forwards'});
+  a.onfinish=()=>{sw.remove();finish()};
+}
+function bossFx(){
+  const b=S.boss;if(!b)return;const hp=bossHP(b),ring=$('bossring');
+  if(bossId!==b.id||!ring){bossId=b.id;bossShown=hp;bossTarget=hp;return}
+  if(hp<bossTarget-0.05){const from=bossTarget;bossTarget=hp;playHit(b,from,hp)}
+  else if(hp>bossTarget+0.05){bossTarget=hp;bossShown=hp;setRing(hp,false);setBossText(hp,b)}
+}
+document.addEventListener('click',e=>{lastClick={x:e.clientX,y:e.clientY,t:Date.now()}},true);
+function celebrate(lv,title='Level up!',sub=''){
   const ov=document.createElement('div');ov.className='lvup';
   const cols=S.attrs.map(a=>sc(a.color)).concat(['var(--red2)']);let parts='';
   if(!rm())for(let i=0;i<30;i++)parts+=`<i style="--a:${Math.random()*360}deg;--d:${90+Math.random()*120}px;--s:${4+Math.random()*6}px;--c:${cols[i%cols.length]};animation-delay:${Math.random()*.15}s"></i>`;
-  ov.innerHTML=`<div class="lvbox" role="status"><div class="lvglow"></div>${parts}<div class="lvtxt">Level up!</div><div class="lvnum">${lv}</div></div>`;
+  ov.innerHTML=`<div class="lvbox" role="status"><div class="lvglow"></div>${parts}<div class="lvtxt">${esc(title)}</div><div class="lvnum">${esc(lv)}</div>${sub?`<div class="mu" style="margin-top:6px">${esc(sub)}</div>`:''}</div>`;
   ov.onclick=()=>ov.remove();document.body.appendChild(ov);setTimeout(()=>ov.remove(),2600);
 }
 function afterRender(){
@@ -577,6 +769,7 @@ function afterRender(){
   if(tabAnim){app.classList.remove('tabfade');void app.offsetWidth;app.classList.add('tabfade');tabAnim=false}
   if(popAnim){app.querySelectorAll('.ov').forEach(o=>o.classList.add('go'));popAnim=false}
   animBars();
+  bossFx();
   app.querySelectorAll('[data-count]').forEach(countUp);
   if(fx){const el=document.querySelector(fx.sel);
     if(el&&!rm()){if(fx.pop)el.classList.add('pop');if(fx.text)floatXP(el.closest('.q')||el,fx.text,fx.color)}
@@ -588,17 +781,17 @@ const FLAME='<path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-
 const SNOW='<path d="M11.5 9.00011L10 12.0001H14L12.5 15.0001M20 12.0001C20 16.4612 14.54 19.6939 12.6414 20.6831C12.4361 20.7901 12.3334 20.8436 12.191 20.8713C12.08 20.8929 11.92 20.8929 11.809 20.8713C11.6666 20.8436 11.5639 20.7901 11.3586 20.6831C9.45996 19.6939 4 16.4612 4 12.0001V8.21772C4 7.4182 4 7.01845 4.13076 6.67482C4.24627 6.37126 4.43398 6.10039 4.67766 5.88564C4.9535 5.64255 5.3278 5.50219 6.0764 5.22146L11.4382 3.21079C11.6461 3.13283 11.75 3.09385 11.857 3.07839C11.9518 3.06469 12.0482 3.06469 12.143 3.07839C12.25 3.09385 12.3539 3.13283 12.5618 3.21079L17.9236 5.22146C18.6722 5.50219 19.0465 5.64255 19.3223 5.88564C19.566 6.10039 19.7537 6.37126 19.8692 6.67482C20 7.01845 20 7.4182 20 8.21772V12.0001Z"/>';
 const CLOCK='<svg class="mkic" viewBox="-4 -2 24 24" fill="currentColor" aria-hidden="true"><path d="M9 11h2a1 1 0 0 1 0 2H8a.997.997 0 0 1-1-1V8a1 1 0 1 1 2 0v3zM1.869 6.861a1.5 1.5 0 1 1 2.077-1.76 7.967 7.967 0 0 1 1.126-.548A2.5 2.5 0 0 1 6.5 0h3a2.5 2.5 0 0 1 1.428 4.553c.39.154.767.337 1.126.548a1.5 1.5 0 1 1 2.077 1.76 8 8 0 1 1-12.263 0zM8 18A6 6 0 1 0 8 6a6 6 0 0 0 0 12zM6.5 2a.5.5 0 0 0 0 1h3a.5.5 0 0 0 0-1h-3z"/></svg>';
 function render(){
-  const c1=settleStreak(),c2=syncDays();if(c1||c2)save();
+  const c1=settleStreak(),c2=syncDays(),c3=syncBoss();if(c1||c2||c3)save();
   const {l,r,n}=level(),app=$('app');
   $('nav').innerHTML=TABS.map(([k,t])=>`<button class="${tab===k?'on':''}" data-tab="${k}" aria-label="${t}" title="${t}"><svg viewBox="0 0 24 24" aria-hidden="true">${IC[k]}</svg></button>`).join('');
   let h='';
   if(tab==='home'){
     const daily=S.quests.filter(q=>q.type==='daily'||(q.days&&dayVisible(q))),weekly=S.quests.filter(q=>q.type==='weekly'&&!q.days),rem=activeRem();
     h=`<button class="card hd" id="charopen" aria-label="Open character details"><div class="lv">${l}</div><div class="who"><div class="nm">${esc(S.character.name)} <span class="mu">· ${esc(S.character.title)}</span></div>
-    <div class="bar"><i data-bar="hd" data-to="${r/n*100}" style="width:${r/n*100}%"></i></div><div class="mu">${r} / ${n} XP</div></div><span class="stk" role="img" aria-label="${S.streak.count} day streak, streak saver ${S.streak.saver?'ready':'not available'}"><span class="fl ${S.streak.count>0?'on':''}"><svg viewBox="0 0 24 24" aria-hidden="true">${FLAME}</svg><b>${S.streak.count}</b></span><span class="sv ${S.streak.saver?'on':''}"><svg viewBox="0 0 24 24" aria-hidden="true">${SNOW}</svg></span></span></button>
+    <div class="bar"><i data-bar="hd" data-to="${r/n*100}" style="width:${r/n*100}%"></i></div><div class="mu">${r} / ${n} XP</div></div><span class="stk" role="img" aria-label="${S.streak.count} day streak, streak saver ${S.streak.saver?'ready':'not available'}"><span class="fl ${S.streak.count>0?'on':''}"><svg viewBox="0 0 24 24" aria-hidden="true">${FLAME}</svg><b>${S.streak.count}</b></span><span class="sv ${S.streak.saver?'on':''}"><svg viewBox="0 0 24 24" aria-hidden="true">${SNOW}</svg></span></span></button>${bossCardHTML()}
     <h2 style="margin-top:14px">Today</h2>${daily.map(q=>questRow(q,1)).join('')||'<div class="empty">No daily quests yet. Add one in Quests.</div>'}
     ${rem.length?`<h2>Reminders</h2>${rem.map(remCard).join('')}`:''}
-    <h2>This week</h2>${weekly.map(q=>questRow(q,1)).join('')||'<div class="empty">No weekly quests yet.</div>'}${charOpen?charHTML():''}`;
+    <h2>This week</h2>${weekly.map(q=>questRow(q,1)).join('')||'<div class="empty">No weekly quests yet.</div>'}${charOpen?charHTML():''}${bossOpen?bossHTML():''}`;
   }
   if(tab==='quests'){
     h=`<h1>Quests</h1>${qOpen?qFormHTML():`<div class="two"><button class="btn" id="qopen">Add quest</button><button class="btn alt" id="qre">${reorder?'Done':'Reorder'}</button></div>`}
@@ -611,9 +804,12 @@ function render(){
     ${THEMES.map(t=>`<button class="sw" data-th="${t.id}" aria-pressed="${themeOf(S.theme).id===t.id}" aria-label="${t.name} theme"><span class="sq" style="background:linear-gradient(90deg,${t.a} 50%,${t.b} 50%)"></span><span class="mu">${t.name}</span></button>`).join('')}</div></div>
     <h2>Character</h2><div class="card"><input id="cn" value="${esc(S.character.name)}" maxlength="30" aria-label="Character name">
     <button class="btn" id="sn">Save name</button></div>
-    <h2>Levels</h2><div class="card"><div class="two"><div><label>Growth per level (%)</label><input id="lg" type="number" min="0" max="50" step="0.5" value="${Math.round((S.levelCurve.growth-1)*1000)/10}"></div>
-    <div><label>XP for level 1</label><input id="lb" type="number" min="10" max="10000" step="10" value="${S.levelCurve.base}"></div></div>
+    <h2>Levels</h2><div class="card"><div class="two"><div><label>Main level growth (%)</label><input id="lg" type="number" min="0" max="50" step="0.5" value="${Math.round((S.levelCurve.growth-1)*1000)/10}"></div>
+    <div><label>XP for main level 1</label><input id="lb" type="number" min="10" max="10000" step="10" value="${S.levelCurve.base}"></div></div>
     <div class="mu" style="margin-bottom:8px">Level 10 needs ${need(10).toLocaleString()} XP, level 20 needs ${need(20).toLocaleString()}, level 30 needs ${need(30).toLocaleString()} (each one, from the level before). Your XP never changes, but your level is recalculated from it.</div>
+    <div class="two"><div><label>Skill growth (%)</label><input id="sg" type="number" min="0" max="50" step="0.5" value="${Math.round((S.skillCurve.growth-1)*1000)/10}"></div>
+    <div><label>XP for skill level 1</label><input id="sb" type="number" min="10" max="10000" step="10" value="${S.skillCurve.base}"></div></div>
+    <div class="mu" style="margin-bottom:8px">Skills have their own gentler curve, since each one only gets the XP of its own quests: skill level 10 needs ${skNeed(10).toLocaleString()} XP, level 20 needs ${skNeed(20).toLocaleString()}, level 30 needs ${skNeed(30).toLocaleString()}.</div>
     ${note&&tab==='settings'?`<div style="color:var(--red2);font-size:14px;margin-bottom:8px">${esc(note)}</div>`:''}<button class="btn" id="slv">Save level curve</button></div>
     <h2>Backup</h2><div class="card"><button class="btn alt" id="exp">Export backup (JSON)</button>
     <button class="btn alt" id="imp">Restore from backup</button><input type="file" id="file" accept=".json" hidden>
@@ -624,7 +820,7 @@ function render(){
   afterRender();
 }
 
-const SEL='#slv,[data-mv],#qre,[data-qs],[data-qd],[data-tm],[data-tem],#charopen,#charov,#charclose,[data-wk],[data-rt],#revopen,#saverev,#cancelrev,[data-th],#qopen,#qcancel,[data-pk],[data-yes],[data-no],[data-ownimp],#doimp,#noimp,[data-t],[data-tab],[data-d],[data-te],[data-day],[data-cm],[data-ee],[data-de],#add,#sn,#exp,#imp,#addev,#saveev,#cancelev';
+const SEL='#bossopen,#bossclose,#bossov,#bossreroll,[data-sk],#slv,[data-mv],#qre,[data-qs],[data-qd],[data-tm],[data-tem],#charopen,#charov,#charclose,[data-wk],[data-rt],#revopen,#saverev,#cancelrev,[data-th],#qopen,#qcancel,[data-pk],[data-yes],[data-no],[data-ownimp],#doimp,#noimp,[data-t],[data-tab],[data-d],[data-te],[data-day],[data-cm],[data-ee],[data-de],#add,#sn,#exp,#imp,#addev,#saveev,#cancelev';
 document.addEventListener('click',async e=>{
   const t=e.target.closest(SEL);if(!t)return;const D=t.dataset;
   if(t.id==='doimp'){S=pendImp;pendImp=null;shownLevel=null;migrate();applyTheme(S.theme||'ember');settle();await save();render()}
@@ -634,8 +830,14 @@ document.addEventListener('click',async e=>{
     await save();render()}
   else if(D.no){askDel=null;render()}
   else if(t.id==='charopen'){charOpen=true;popAnim=true;render()}
-  else if(t.id==='charclose'){charOpen=false;render()}
-  else if(t.id==='charov'){if(e.target===t){charOpen=false;render()}}
+  else if(t.id==='bossopen'){bossOpen=true;popAnim=true;render()}
+  else if(t.id==='bossclose'){bossOpen=false;render()}
+  else if(t.id==='bossov'){if(e.target===t){bossOpen=false;render()}}
+  else if(t.id==='bossreroll'){S.boss=genBoss();await save();render()}
+  else if(D.sk){skSel=skSel===D.sk?null:D.sk;const w=$('skwrap');  // update only the graph highlight and the info panel, not the whole popup
+    if(w){w.innerHTML=radar()+skillDetail();const pn=w.querySelector('.skpanel');if(pn)pn.scrollIntoView({block:'nearest',behavior:rm()?'auto':'smooth'})}else render()}
+  else if(t.id==='charclose'){charOpen=false;skSel=null;render()}
+  else if(t.id==='charov'){if(e.target===t){charOpen=false;skSel=null;render()}}
   else if(D.wk){weekOff=Math.min(0,weekOff+Number(D.wk));render()}
   else if(t.id==='revopen'){const wk=addD(weekKey(),7*weekOff),old=S.reviews[wk];note='';
     rev=old?{week:wk,well:old.well,improve:old.improve,next:old.next,rating:old.rating}:{week:wk,well:'',improve:'',next:'',rating:0};popAnim=true;render()}
@@ -649,7 +851,7 @@ document.addEventListener('click',async e=>{
     rev=null;note='';await save();render()}
   else if(D.th){S.theme=D.th;applyTheme(D.th);await save();render()}
   else if(D.pk)openPick(D.pk)
-  else if(D.tab){if(tab!==D.tab)tabAnim=true;tab=D.tab;reorder=false;charOpen=false;askDel=null;render();window.scrollTo(0,0)}
+  else if(D.tab){if(tab!==D.tab)tabAnim=true;tab=D.tab;reorder=false;bossOpen=false;charOpen=false;askDel=null;render();window.scrollTo(0,0)}
   else if(D.t)toggle(D.t,0);
   else if(D.tm)toggle(D.tm,-1);
   else if(D.te)toggleEv(D.te,D.o,0);
@@ -688,9 +890,10 @@ document.addEventListener('click',async e=>{
     const q={id:uid(),name,diff:qf.diff,attr:qf.attr||null,type:qf.type,doneKey:null,target:Math.max(1,Math.min(20,Math.round(Number(qf.target))||1))};
     if(spec){q.days=[...qf.days];q.sd={key:null,done:false,doneDay:null,last:addD(today(),-1)}}
     S.quests.push(q);qOpen=false;qf=null;note='';await save();render()}
-  else if(t.id==='slv'){const g=Number($('lg').value),b=Math.round(Number($('lb').value));
-    if(!(g>=0&&g<=50)||!(b>=10&&b<=10000)){note='Growth must be 0 to 50 %, and level 1 needs 10 to 10,000 XP.';render();return}
-    S.levelCurve={base:b,growth:Math.round((1+g/100)*1000)/1000,edited:true};note='';shownLevel=null;await save();render()}
+  else if(t.id==='slv'){const g=Number($('lg').value),b=Math.round(Number($('lb').value)),sg=Number($('sg').value),sb=Math.round(Number($('sb').value));
+    if(![g,sg].every(x=>x>=0&&x<=50)||![b,sb].every(x=>x>=10&&x<=10000)){note='Growth must be 0 to 50 %, and level 1 needs 10 to 10,000 XP.';render();return}
+    S.levelCurve={base:b,growth:Math.round((1+g/100)*1000)/1000,edited:true};
+    S.skillCurve={base:sb,growth:Math.round((1+sg/100)*1000)/1000,edited:true};note='';shownLevel=null;await save();render()}
   else if(t.id==='sn'){S.character.name=$('cn').value.trim()||'Player';await save();render()}
   else if(t.id==='exp'){const a=document.createElement('a');
     a.href=URL.createObjectURL(new Blob([JSON.stringify(S,null,2)],{type:'application/json'}));
