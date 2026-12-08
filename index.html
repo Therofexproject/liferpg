@@ -145,8 +145,21 @@ button:active{transform:scale(.96)}
 .fl b{position:absolute;left:0;right:0;bottom:4px;text-align:center;font:700 13px/1 var(--sans);color:var(--tx)}
 .fl.on{color:#ff8a3d}.fl.on svg{fill:rgba(255,138,61,.35);filter:drop-shadow(0 0 5px rgba(255,138,61,.55))}
 .sv{width:24px;height:24px;color:var(--mu);opacity:.5}
-.sv svg{width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.sv svg{width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .sv.on{color:#5cc8ff;opacity:1;filter:drop-shadow(0 0 4px rgba(92,200,255,.6))}
+.mkic{width:26px;height:26px;flex:none;color:var(--red2)}
+.chk:disabled{opacity:.35}
+.swr{display:flex;justify-content:space-between;align-items:center;margin:2px 0 10px}
+.swt{width:46px;height:26px;border-radius:13px;border:1px solid var(--bd);background:var(--track);position:relative;padding:0;flex:none}
+.swt i{position:absolute;top:2px;left:2px;width:20px;height:20px;border-radius:50%;background:var(--mu);transition:transform .15s}
+.swt[aria-checked=true]{background:var(--red);border-color:var(--red)}
+.swt[aria-checked=true] i{transform:translateX(20px);background:var(--on)}
+.dch{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-bottom:10px}
+.dch button{padding:10px 0;border-radius:8px;border:1px solid var(--bd);background:var(--in);color:var(--tx);font:inherit}
+.dch button[aria-pressed=true]{background:var(--red);color:var(--on);border-color:var(--red)}
+.rr{display:flex;align-items:center;gap:6px;padding:6px 8px 6px 4px;margin-bottom:6px;background:var(--sf);border:1px solid var(--bd);border-radius:10px}
+.rr.drag{box-shadow:0 8px 22px rgba(0,0,0,.45);border-color:var(--red2)}
+.grip{touch-action:none;cursor:grab;padding:8px 10px;font-size:22px;line-height:1;color:var(--mu);user-select:none;-webkit-user-select:none}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-delay:0s!important;transition-duration:.01ms!important}}
 </style>
 </head>
@@ -207,6 +220,8 @@ const ICONS={heart:'<path d="M12 20.5l-1.3-1.2C6 15 3 12.2 3 8.8 3 6.3 5 4.5 7.4
 function migrate(){ // old saves get new fields, nothing is removed
   if(!S.events)S.events=[];
   if(!S.reviews)S.reviews={};
+  if(!S.levelCurve)S.levelCurve={base:100,growth:1.1};
+  if(S.levelCurve.growth===1.12&&!S.levelCurve.edited)S.levelCurve.growth=1.1;
   if(!S.streak)S.streak={count:0,best:0,last:null,saver:0,consec:0};
   if(!S.streakTiers)S.streakTiers=[[30,60],[20,40],[10,20],[5,10],[1,5]]; // [streak days, Discipline XP]
   S.events.forEach(ev=>{if(!ev.done)ev.done={};if(!ev.paid)ev.paid={};if(!ev.created)ev.created=today()});
@@ -217,7 +232,8 @@ function migrate(){ // old saves get new fields, nothing is removed
 /* ---------- Progression engine (app owns XP, not AI) ---------- */
 const total=()=>S.ledger.reduce((s,e)=>s+e.amount,0);
 const xpOf=d=>d&&S.xpTable[d]?S.xpTable[d]:0; // 'None' (or missing) = 0 XP
-const need=l=>100+25*(l-1);
+// XP needed for the next level grows exponentially: base x growth^(level-1). Both numbers live in S.levelCurve (changeable later).
+const need=l=>Math.round(S.levelCurve.base*Math.pow(S.levelCurve.growth,l-1));
 const lvOf=t=>{let l=1,r=Math.max(0,t);while(r>=need(l)){r-=need(l);l++}return{l,r,n:need(l)}};
 const level=()=>lvOf(total());
 function settle(){ // reminders with XP pay out the day after they happen (never backfilled before they were created)
@@ -236,15 +252,37 @@ function addXP(amount,source,questId,attr,reason,type){
   S.ledger.push({id:uid(),amount,source,date:new Date().toISOString(),questId,attr,reason,type});
 }
 const tgt=x=>Math.max(1,Math.round(x.target)||1);           // checks needed
-const qN=q=>q.prog&&q.prog.k===periodKey(q.type)?q.prog.n:(q.doneKey===periodKey(q.type)?tgt(q):0);
+const qKey=q=>q.days?((q.sd&&q.sd.key)||''):periodKey(q.type);
+const qN=q=>q.prog&&q.prog.k===qKey(q)?q.prog.n:(q.doneKey&&q.doneKey===qKey(q)?tgt(q):0);
 const isDone=q=>qN(q)>=tgt(q);
 const evN=(ev,o)=>{const v=ev.done[o];return v===true?tgt(ev):(+v||0)};
+const SHORT=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'],ORDER=[1,2,3,4,5,6,0];
+const daysLabel=ds=>ORDER.filter(d=>ds.includes(d)).map(d=>SHORT[d]).join(', ');
+// Day-specific weekly quests keep ONE instance in q.sd: key = the day it became due. It stays until done,
+// stays visible (checked) for the rest of that day, then disappears until the next scheduled day.
+const dayVisible=q=>!!(q.sd&&q.sd.key&&(!q.sd.done||q.sd.doneDay===today()));
+function syncDays(){
+  const t=today();let ch=false;
+  for(const q of S.quests){
+    if(!q.days)continue;
+    const sd=q.sd||(q.sd={key:null,done:false,doneDay:null,last:addD(t,-1)});
+    let from=addD(sd.last,1);const lo=addD(t,-6);if(from<lo)from=lo;
+    for(let d=from;d<=t;d=addD(d,1)){
+      if(sd.done&&sd.doneDay<d){sd.key=null;sd.done=false;sd.doneDay=null;ch=true}
+      if(sd.key==null&&q.days.includes(P(d).getUTCDay())){sd.key=d;sd.done=false;sd.doneDay=null;ch=true}
+    }
+    if(sd.last!==t){sd.last=t;ch=true}
+  }
+  return ch;
+}
 const ringStyle=(n,t)=>t>1&&n>0&&n<t?`background:conic-gradient(var(--red) ${n/t*360}deg,transparent 0)`:'';
 // XP is paid when the LAST check is made; tapping a finished quest (or the minus button) removes one check
 async function toggle(id,dir){
-  const q=S.quests.find(x=>x.id===id),t=tgt(q),n=qN(q),xp=xpOf(q.diff),k=periodKey(q.type);
+  const q=S.quests.find(x=>x.id===id);if(!q||(q.days&&!dayVisible(q)))return;
+  const t=tgt(q),n=qN(q),xp=xpOf(q.diff),k=qKey(q);
   const nn=dir<0?Math.max(0,n-1):(n>=t?n-1:n+1),was=n>=t,now=nn>=t;
   q.prog={k,n:nn};q.doneKey=now?k:null;
+  if(q.days){q.sd.done=now;q.sd.doneDay=now?today():null}
   if(nn>n)tickStreak();
   if(!was&&now)addXP(xp,q.name,q.id,q.attr,'Quest completed','quest');
   else if(was&&!now)addXP(-xp,q.name,q.id,q.attr,'Completion undone','correction');
@@ -318,7 +356,7 @@ function activeRem(){
 }
 
 /* ---------- UI ---------- */
-let S,popAnim=false,tabAnim=false,fx=null,shownLevel=null,barPrev={},tab='home',charOpen=false,weekOff=0,rev=null,cm=null,sel=today(),form=null,askDel=null,pendImp=null,note='',qOpen=false;
+let S,qf=null,reorder=false,popAnim=false,tabAnim=false,fx=null,shownLevel=null,barPrev={},tab='home',charOpen=false,weekOff=0,rev=null,cm=null,sel=today(),form=null,askDel=null,pendImp=null,note='',qOpen=false;
 const delBtns=(id,k)=>askDel&&askDel.id===id?`<button class="del" data-yes="1" style="color:var(--red2)">Delete</button><button class="del" data-no="1">Cancel</button>`:`<button class="del" data-${k}="${id}" aria-label="Delete">✕</button>`;
 const IC={home:'<path d="M3 11l9-8 9 8v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/>',
 quests:'<path d="M9 6h11M9 12h11M9 18h11M3.5 6l1.2 1.2L7 4.8M3.5 12l1.2 1.2L7 10.8M3.5 18l1.2 1.2L7 16.8"/>',
@@ -331,14 +369,15 @@ const evMeta=ev=>{const x=xpOf(ev.diff),c=esc(attrName(ev.attr));
   return ev.kind==='quest'?`${c} · +${x} XP`:(x?`Reminder · ${c} · +${x} XP after`:'Reminder')};
 const REP={none:'Once',daily:'Daily',weekly:'Weekly',monthly:'Monthly',yearly:'Yearly'};
 const attrName=id=>(S.attrs.find(a=>a.id===id)||{}).name||'Player XP';
-const questRow=(q,c)=>{const n=qN(q),t=tgt(q),dn=n>=t;
-  return `<div class="q ${dn?'done':''}"><button class="chk" data-t="${q.id}" style="${ringStyle(n,t)}" aria-label="Complete ${esc(q.name)}${t>1?', '+n+' of '+t:''}">${dn?'✓':''}</button>
-<div class="n">${esc(q.name)}${t>1?` <span class="mu">${n}/${t}</span>`:''}${c?'':`<div class="mu">${esc(attrName(q.attr))}</div>`}</div>${t>1&&n>0&&!dn?`<button class="del" data-tm="${q.id}" aria-label="Remove one check">−</button>`:''}<span class="xp">+${xpOf(q.diff)}</span></div>`};
+const questRow=(q,c)=>{const n=qN(q),t=tgt(q),dn=n>=t,off=q.days&&!dayVisible(q);
+  const late=q.days&&q.sd&&q.sd.key&&q.sd.key<today()&&!dn?` <span class="mu">· from ${SHORT[P(q.sd.key).getUTCDay()]}</span>`:'';
+  return `<div class="q ${dn?'done':''}"><button class="chk" data-t="${q.id}" ${off?'disabled':''} style="${ringStyle(n,t)}" aria-label="Complete ${esc(q.name)}${t>1?', '+n+' of '+t:''}">${dn?'✓':''}</button>
+<div class="n">${esc(q.name)}${t>1?` <span class="mu">${n}/${t}</span>`:''}${late}${c?'':`<div class="mu">${esc(attrName(q.attr))}${q.days?' · '+daysLabel(q.days):''}</div>`}</div>${t>1&&n>0&&!dn?`<button class="del" data-tm="${q.id}" aria-label="Remove one check">−</button>`:''}<span class="xp">+${xpOf(q.diff)}</span></div>`};
 
 function remCard(r){
   const {ev,o,left:n}=r,quest=ev.kind==='quest';
   const nn=quest?evN(ev,o):0,tt=tgt(ev),dn=quest&&nn>=tt;
-  return `<div class="q rem ${dn?'done':''}">${quest?`<button class="chk" data-te="${ev.id}" data-o="${o}" style="${ringStyle(nn,tt)}" aria-label="Complete ${esc(ev.title)}">${dn?'✓':''}</button>`:'<span class="mk">◆</span>'}
+  return `<div class="q rem ${dn?'done':''}">${quest?`<button class="chk" data-te="${ev.id}" data-o="${o}" style="${ringStyle(nn,tt)}" aria-label="Complete ${esc(ev.title)}">${dn?'✓':''}</button>`:CLOCK}
   <div class="n">${esc(ev.title)}${quest&&tt>1?` <span class="mu">${nn}/${tt}</span>`:''}<div class="mu">${evMeta(ev)} · ${o}</div></div>
   ${quest&&tt>1&&nn>0&&!dn?`<button class="del" data-tem="${ev.id}" data-o="${o}" aria-label="Remove one check">−</button>`:''}<span class="xp">${left(n)}</span></div>`;
 }
@@ -367,6 +406,19 @@ function charHTML(){
   <div class="stats"><div class="stat"><b data-count="${total()}">${total()}</b><span>Total XP</span></div><div class="stat"><b data-count="${done}">${done}</b><span>Quests done</span></div><div class="stat"><b data-count="${Object.keys(S.reviews).length}">${Object.keys(S.reviews).length}</b><span>Reviews</span></div></div>
   ${radar()}<button class="btn alt" id="charclose">Close</button></div></div></div>`;
 }
+function readQf(){if(!qf||!$('qn'))return;qf.name=$('qn').value;qf.type=$('qt').value;qf.diff=$('qd').value;qf.attr=$('qa').value;qf.target=$('qc').value}
+function qFormHTML(){
+  const f=qf,opt=(v,t,c)=>`<option value="${v}" ${c==v?'selected':''}>${t}</option>`;
+  return `<div class="card" id="qcard"><input id="qn" placeholder="Quest name" maxlength="80" value="${esc(f.name)}">
+  <div class="two"><select id="qt">${opt('daily','Daily',f.type)}${opt('weekly','Weekly',f.type)}${opt('once','Side quest',f.type)}</select>
+  <select id="qd">${opt('None','None +0',f.diff)}${Object.entries(S.xpTable).map(([k,v])=>opt(k,`${k} +${v}`,f.diff)).join('')}</select></div>
+  ${f.type==='weekly'?`<div class="swr"><span>Specific days</span><button class="swt" role="switch" aria-checked="${f.spec}" data-qs="1" aria-label="Specific days"><i></i></button></div>
+  ${f.spec?`<div class="dch">${[[1,'M'],[2,'T'],[3,'W'],[4,'T'],[5,'F'],[6,'S'],[0,'S']].map(([n,l])=>`<button data-qd="${n}" aria-pressed="${f.days.includes(n)}" aria-label="${SHORT[n]}">${l}</button>`).join('')}</div>`:''}`:''}
+  <div class="two"><div><label>Category</label><select id="qa">${opt('','None (player)',f.attr)}${S.attrs.map(a=>opt(a.id,esc(a.name),f.attr)).join('')}</select></div>
+  <div><label>Checks needed</label><input id="qc" type="number" min="1" max="20" value="${esc(f.target)}"></div></div>
+  ${note?`<div style="color:var(--red2);font-size:14px;margin-bottom:8px">${esc(note)}</div>`:''}<button class="btn" id="add">Add quest</button><button class="btn alt" id="qcancel">Cancel</button></div>`;
+}
+const reorderRow=q=>`<div class="rr" data-qid="${q.id}"><span class="grip" data-grip="1" role="button" aria-label="Drag to reorder ${esc(q.name)}">≡</span><div class="n">${esc(q.name)}<div class="mu">${esc(attrName(q.attr))}${q.days?' · '+daysLabel(q.days):''}</div></div><button class="del" data-mv="${q.id}|-1" aria-label="Move up">▲</button><button class="del" data-mv="${q.id}|1" aria-label="Move down">▼</button></div>`;
 function readRev(){rev.well=$('rw').value;rev.improve=$('ri').value;rev.next=$('rn').value}
 function readForm(){
   const f=form;f.title=$('et').value;f.date=$('ed').value||f.date;f.repeat=$('er').value;f.kind=$('ek').value;
@@ -477,7 +529,7 @@ function calHTML(){
   }
   const dayEvs=S.events.filter(ev=>occ(ev,sel,sel).length);
   const rows=dayEvs.map(ev=>{const q=ev.kind==='quest',nn=q?evN(ev,sel):0,tt=tgt(ev),dn=q&&nn>=tt;
-    return `<div class="q ${dn?'done':''}">${q&&sel<=t?`<button class="chk" data-te="${ev.id}" data-o="${sel}" style="${ringStyle(nn,tt)}" aria-label="Complete ${esc(ev.title)}">${dn?'✓':''}</button>`:'<span class="mk">◆</span>'}
+    return `<div class="q ${dn?'done':''}">${q&&sel<=t?`<button class="chk" data-te="${ev.id}" data-o="${sel}" style="${ringStyle(nn,tt)}" aria-label="Complete ${esc(ev.title)}">${dn?'✓':''}</button>`:CLOCK}
     <div class="n">${esc(ev.title)}${q&&tt>1?` <span class="mu">${nn}/${tt}</span>`:''}<div class="mu">${REP[ev.repeat]} · ${evMeta(ev)}</div></div>${q&&tt>1&&nn>0&&!dn&&sel<=t?`<button class="del" data-tem="${ev.id}" data-o="${sel}" aria-label="Remove one check">−</button>`:''}
     <button class="del" data-ee="${ev.id}">Edit</button>${delBtns(ev.id,'de')}</div>`}).join('');
   return `<h1>Calendar</h1><div class="cm"><button data-cm="-1" ${idx<=lo?'disabled':''} aria-label="Previous month">‹</button>
@@ -533,14 +585,15 @@ function afterRender(){
   const L=level().l;if(shownLevel!=null&&L>shownLevel)celebrate(L);shownLevel=L;
 }
 const FLAME='<path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/>';
-const SNOW='<path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9"/><path d="M9.5 4.7L12 6.8l2.5-2.1M9.5 19.3L12 17.200l2.5 2.1"/>';
+const SNOW='<path d="M11.5 9.00011L10 12.0001H14L12.5 15.0001M20 12.0001C20 16.4612 14.54 19.6939 12.6414 20.6831C12.4361 20.7901 12.3334 20.8436 12.191 20.8713C12.08 20.8929 11.92 20.8929 11.809 20.8713C11.6666 20.8436 11.5639 20.7901 11.3586 20.6831C9.45996 19.6939 4 16.4612 4 12.0001V8.21772C4 7.4182 4 7.01845 4.13076 6.67482C4.24627 6.37126 4.43398 6.10039 4.67766 5.88564C4.9535 5.64255 5.3278 5.50219 6.0764 5.22146L11.4382 3.21079C11.6461 3.13283 11.75 3.09385 11.857 3.07839C11.9518 3.06469 12.0482 3.06469 12.143 3.07839C12.25 3.09385 12.3539 3.13283 12.5618 3.21079L17.9236 5.22146C18.6722 5.50219 19.0465 5.64255 19.3223 5.88564C19.566 6.10039 19.7537 6.37126 19.8692 6.67482C20 7.01845 20 7.4182 20 8.21772V12.0001Z"/>';
+const CLOCK='<svg class="mkic" viewBox="-4 -2 24 24" fill="currentColor" aria-hidden="true"><path d="M9 11h2a1 1 0 0 1 0 2H8a.997.997 0 0 1-1-1V8a1 1 0 1 1 2 0v3zM1.869 6.861a1.5 1.5 0 1 1 2.077-1.76 7.967 7.967 0 0 1 1.126-.548A2.5 2.5 0 0 1 6.5 0h3a2.5 2.5 0 0 1 1.428 4.553c.39.154.767.337 1.126.548a1.5 1.5 0 1 1 2.077 1.76 8 8 0 1 1-12.263 0zM8 18A6 6 0 1 0 8 6a6 6 0 0 0 0 12zM6.5 2a.5.5 0 0 0 0 1h3a.5.5 0 0 0 0-1h-3z"/></svg>';
 function render(){
-  if(settleStreak())save();
+  const c1=settleStreak(),c2=syncDays();if(c1||c2)save();
   const {l,r,n}=level(),app=$('app');
   $('nav').innerHTML=TABS.map(([k,t])=>`<button class="${tab===k?'on':''}" data-tab="${k}" aria-label="${t}" title="${t}"><svg viewBox="0 0 24 24" aria-hidden="true">${IC[k]}</svg></button>`).join('');
   let h='';
   if(tab==='home'){
-    const daily=S.quests.filter(q=>q.type==='daily'),weekly=S.quests.filter(q=>q.type==='weekly'),rem=activeRem();
+    const daily=S.quests.filter(q=>q.type==='daily'||(q.days&&dayVisible(q))),weekly=S.quests.filter(q=>q.type==='weekly'&&!q.days),rem=activeRem();
     h=`<button class="card hd" id="charopen" aria-label="Open character details"><div class="lv">${l}</div><div class="who"><div class="nm">${esc(S.character.name)} <span class="mu">· ${esc(S.character.title)}</span></div>
     <div class="bar"><i data-bar="hd" data-to="${r/n*100}" style="width:${r/n*100}%"></i></div><div class="mu">${r} / ${n} XP</div></div><span class="stk" role="img" aria-label="${S.streak.count} day streak, streak saver ${S.streak.saver?'ready':'not available'}"><span class="fl ${S.streak.count>0?'on':''}"><svg viewBox="0 0 24 24" aria-hidden="true">${FLAME}</svg><b>${S.streak.count}</b></span><span class="sv ${S.streak.saver?'on':''}"><svg viewBox="0 0 24 24" aria-hidden="true">${SNOW}</svg></span></span></button>
     <h2 style="margin-top:14px">Today</h2>${daily.map(q=>questRow(q,1)).join('')||'<div class="empty">No daily quests yet. Add one in Quests.</div>'}
@@ -548,13 +601,8 @@ function render(){
     <h2>This week</h2>${weekly.map(q=>questRow(q,1)).join('')||'<div class="empty">No weekly quests yet.</div>'}${charOpen?charHTML():''}`;
   }
   if(tab==='quests'){
-    h=`<h1>Quests</h1>${qOpen?`<div class="card"><input id="qn" placeholder="Quest name" maxlength="80">
-    <div class="two"><select id="qt"><option value="daily">Daily</option><option value="weekly">Weekly</option><option value="once">Side quest</option></select>
-    <select id="qd"><option value="None">None +0</option>${Object.entries(S.xpTable).map(([k,v])=>`<option value="${k}">${k} +${v}</option>`).join('')}</select></div>
-    <div class="two"><div><label>Category</label><select id="qa"><option value="">None (player)</option>${S.attrs.map(a=>`<option value="${a.id}">${esc(a.name)}</option>`).join('')}</select></div>
-    <div><label>Checks needed</label><input id="qc" type="number" min="1" max="20" value="1"></div></div>
-    <button class="btn" id="add">Add quest</button><button class="btn alt" id="qcancel">Cancel</button></div>`:'<button class="btn" id="qopen">Add quest</button>'}
-    ${S.quests.map(q=>`<div style="display:flex;align-items:center"><div style="flex:1;min-width:0">${questRow(q)}</div>${delBtns(q.id,'d')}</div>`).join('')}`;
+    h=`<h1>Quests</h1>${qOpen?qFormHTML():`<div class="two"><button class="btn" id="qopen">Add quest</button><button class="btn alt" id="qre">${reorder?'Done':'Reorder'}</button></div>`}
+    <div id="qlist">${S.quests.map(q=>reorder?reorderRow(q):`<div style="display:flex;align-items:center"><div style="flex:1;min-width:0">${questRow(q)}</div>${delBtns(q.id,'d')}</div>`).join('')}</div>`;
   }
   if(tab==='cal')h=calHTML();
   if(tab==='review')h=reviewHTML();
@@ -563,6 +611,10 @@ function render(){
     ${THEMES.map(t=>`<button class="sw" data-th="${t.id}" aria-pressed="${themeOf(S.theme).id===t.id}" aria-label="${t.name} theme"><span class="sq" style="background:linear-gradient(90deg,${t.a} 50%,${t.b} 50%)"></span><span class="mu">${t.name}</span></button>`).join('')}</div></div>
     <h2>Character</h2><div class="card"><input id="cn" value="${esc(S.character.name)}" maxlength="30" aria-label="Character name">
     <button class="btn" id="sn">Save name</button></div>
+    <h2>Levels</h2><div class="card"><div class="two"><div><label>Growth per level (%)</label><input id="lg" type="number" min="0" max="50" step="0.5" value="${Math.round((S.levelCurve.growth-1)*1000)/10}"></div>
+    <div><label>XP for level 1</label><input id="lb" type="number" min="10" max="10000" step="10" value="${S.levelCurve.base}"></div></div>
+    <div class="mu" style="margin-bottom:8px">Level 10 needs ${need(10).toLocaleString()} XP, level 20 needs ${need(20).toLocaleString()}, level 30 needs ${need(30).toLocaleString()} (each one, from the level before). Your XP never changes, but your level is recalculated from it.</div>
+    ${note&&tab==='settings'?`<div style="color:var(--red2);font-size:14px;margin-bottom:8px">${esc(note)}</div>`:''}<button class="btn" id="slv">Save level curve</button></div>
     <h2>Backup</h2><div class="card"><button class="btn alt" id="exp">Export backup (JSON)</button>
     <button class="btn alt" id="imp">Restore from backup</button><input type="file" id="file" accept=".json" hidden>
     <div class="mu">Your data stays on this device. Export regularly and keep the file somewhere safe.</div></div>
@@ -572,7 +624,7 @@ function render(){
   afterRender();
 }
 
-const SEL='[data-tm],[data-tem],#charopen,#charov,#charclose,[data-wk],[data-rt],#revopen,#saverev,#cancelrev,[data-th],#qopen,#qcancel,[data-pk],[data-yes],[data-no],[data-ownimp],#doimp,#noimp,[data-t],[data-tab],[data-d],[data-te],[data-day],[data-cm],[data-ee],[data-de],#add,#sn,#exp,#imp,#addev,#saveev,#cancelev';
+const SEL='#slv,[data-mv],#qre,[data-qs],[data-qd],[data-tm],[data-tem],#charopen,#charov,#charclose,[data-wk],[data-rt],#revopen,#saverev,#cancelrev,[data-th],#qopen,#qcancel,[data-pk],[data-yes],[data-no],[data-ownimp],#doimp,#noimp,[data-t],[data-tab],[data-d],[data-te],[data-day],[data-cm],[data-ee],[data-de],#add,#sn,#exp,#imp,#addev,#saveev,#cancelev';
 document.addEventListener('click',async e=>{
   const t=e.target.closest(SEL);if(!t)return;const D=t.dataset;
   if(t.id==='doimp'){S=pendImp;pendImp=null;shownLevel=null;migrate();applyTheme(S.theme||'ember');settle();await save();render()}
@@ -597,7 +649,7 @@ document.addEventListener('click',async e=>{
     rev=null;note='';await save();render()}
   else if(D.th){S.theme=D.th;applyTheme(D.th);await save();render()}
   else if(D.pk)openPick(D.pk)
-  else if(D.tab){if(tab!==D.tab)tabAnim=true;tab=D.tab;charOpen=false;askDel=null;render();window.scrollTo(0,0)}
+  else if(D.tab){if(tab!==D.tab)tabAnim=true;tab=D.tab;reorder=false;charOpen=false;askDel=null;render();window.scrollTo(0,0)}
   else if(D.t)toggle(D.t,0);
   else if(D.tm)toggle(D.tm,-1);
   else if(D.te)toggleEv(D.te,D.o,0);
@@ -623,10 +675,22 @@ document.addEventListener('click',async e=>{
     else S.events.push({id:uid(),done:{},paid:{},created:today(),...data});
     sel=f.date;cm={y:+f.date.slice(0,4),m:+f.date.slice(5,7)-1};form=null;note='';await save();render();
   }
-  else if(t.id==='qopen'){qOpen=true;render()}
-  else if(t.id==='qcancel'){qOpen=false;render()}
-  else if(t.id==='add'){const name=$('qn').value.trim();if(!name)return;
-    S.quests.push({id:uid(),name,diff:$('qd').value,attr:$('qa').value||null,type:$('qt').value,doneKey:null,target:Math.max(1,Math.min(20,Math.round(Number($('qc').value))||1))});qOpen=false;await save();render()}
+  else if(D.mv){const [id,d]=D.mv.split('|'),i=S.quests.findIndex(q=>q.id===id),j=i+Number(d);
+    if(j>=0&&j<S.quests.length){[S.quests[i],S.quests[j]]=[S.quests[j],S.quests[i]];await save();render()}}
+  else if(t.id==='qre'){reorder=!reorder;qOpen=false;render()}
+  else if(D.qs){readQf();qf.spec=!qf.spec;note='';render()}
+  else if(D.qd){readQf();const n=Number(D.qd);qf.days=qf.days.includes(n)?qf.days.filter(x=>x!==n):[...qf.days,n];note='';render()}
+  else if(t.id==='qopen'){qf={name:'',type:'daily',diff:'None',attr:'',target:'1',spec:false,days:[]};note='';qOpen=true;render()}
+  else if(t.id==='qcancel'){qOpen=false;qf=null;note='';render()}
+  else if(t.id==='add'){readQf();const name=qf.name.trim();if(!name)return;
+    const spec=qf.type==='weekly'&&qf.spec;
+    if(spec&&!qf.days.length){note='Pick at least one day.';render();return}
+    const q={id:uid(),name,diff:qf.diff,attr:qf.attr||null,type:qf.type,doneKey:null,target:Math.max(1,Math.min(20,Math.round(Number(qf.target))||1))};
+    if(spec){q.days=[...qf.days];q.sd={key:null,done:false,doneDay:null,last:addD(today(),-1)}}
+    S.quests.push(q);qOpen=false;qf=null;note='';await save();render()}
+  else if(t.id==='slv'){const g=Number($('lg').value),b=Math.round(Number($('lb').value));
+    if(!(g>=0&&g<=50)||!(b>=10&&b<=10000)){note='Growth must be 0 to 50 %, and level 1 needs 10 to 10,000 XP.';render();return}
+    S.levelCurve={base:b,growth:Math.round((1+g/100)*1000)/1000,edited:true};note='';shownLevel=null;await save();render()}
   else if(t.id==='sn'){S.character.name=$('cn').value.trim()||'Player';await save();render()}
   else if(t.id==='exp'){const a=document.createElement('a');
     a.href=URL.createObjectURL(new Blob([JSON.stringify(S,null,2)],{type:'application/json'}));
@@ -634,6 +698,7 @@ document.addEventListener('click',async e=>{
   else if(t.id==='imp')$('file').click();
 });
 document.addEventListener('change',async e=>{
+  if(e.target.closest('#qcard')&&qf){readQf();if(e.target.id==='qt')render();return}
   if(e.target.closest('#evf')&&form){readForm();const id=e.target.id;
     if(id==='ek'&&!form.dt)form.diff=form.kind==='quest'?'Standard':'None';
     if(id==='ef')form.dt=true;
@@ -645,6 +710,18 @@ document.addEventListener('change',async e=>{
   catch{pendImp=null;tab='settings';render();$('app').insertAdjacentHTML('beforeend','<div class="card" style="color:var(--red2)">That file is not a valid Life RPG backup.</div>')}
 });
 
+document.addEventListener('pointerdown',e=>{
+  const g=e.target.closest('[data-grip]');if(!g)return;
+  e.preventDefault();const row=g.closest('[data-qid]'),list=row.parentElement;
+  row.classList.add('drag');try{g.setPointerCapture(e.pointerId)}catch(_){}
+  const move=ev=>{const y=ev.clientY;let before=null;
+    for(const r of list.querySelectorAll('[data-qid]')){if(r===row)continue;const b=r.getBoundingClientRect();if(y<b.top+b.height/2){before=r;break}}
+    if(before!==row.nextElementSibling)list.insertBefore(row,before)};
+  const up=async()=>{document.removeEventListener('pointermove',move);document.removeEventListener('pointerup',up);document.removeEventListener('pointercancel',up);
+    const ids=[...list.querySelectorAll('[data-qid]')].map(r=>r.dataset.qid);
+    S.quests.sort((a,b)=>ids.indexOf(a.id)-ids.indexOf(b.id));await save();render()};
+  document.addEventListener('pointermove',move);document.addEventListener('pointerup',up);document.addEventListener('pointercancel',up);
+});
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 (async()=>{S=await DB.get('state');if(!S)S=seed();migrate();applyTheme(S.theme||'ember');settle();await save();render()})();
 let lastDay=today();
