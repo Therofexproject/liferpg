@@ -70,7 +70,7 @@ The app works offline after the first load.
 
 - Everything is stored locally in your browser (IndexedDB). Nothing is ever uploaded.
 - Even though the page address is public, it only contains the empty app. Your progress lives on your device only.
-- **DONT FORGET TO BACK UP:** Settings, Backup & data, Export backup. This downloads a JSON file with everything (progress, quests, calendar, reviews, settings and your custom colors). Restore it from the same screen, on any device.
+- **DONT FORGET TO BACK UP:** "Settings" --> "Backup & data" --> "Export backup(JSON)". This downloads a JSON file with everything (progress, quests, calendar, reviews, settings and your custom colors). Restore it from the same screen, on any device.
 - The installed app and the same page opened in a normal browser tab have separate storage. Use export and restore to move data between them.
 
 ---
