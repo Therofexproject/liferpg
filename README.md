@@ -8,6 +8,16 @@ Your real-life actions (quests, habits, workouts, studying, projects) give your 
 
 ---
 
+## Install on your phone
+
+1. In Chrome open the link: `https://Therofexproject.github.io/liferpg/`.
+2. After it loads click the three dots top/bottom right and choose **Install and create shortcut**.
+3. Then select **Install page as app**.
+4. After some time the app should apear in your homepage like every other app.
+
+The app works offline after the first load.
+---
+
 ## Features (still actively adding stuff)
 
 ### Character and progression
@@ -56,16 +66,6 @@ Your real-life actions (quests, habits, workouts, studying, projects) give your 
 ( MUCH MORE COMMING SOON... )
 ---
 
-## Install on your phone
-
-1. In Chrome open the link: `https://Therofexproject.github.io/liferpg/`.
-2. After it loads click the three dots top/bottom right and choose **Install and create shortcut**.
-3. Then select **Install page as app**.
-4. After some time the app should apear in your homepage like every other app.
-
-The app works offline after the first load.
----
-
 ## Your data
 
 - Everything is stored locally in your browser (IndexedDB). Nothing is ever uploaded.
@@ -76,21 +76,16 @@ The app works offline after the first load.
 ---
 
 ## Project structure
-|               File             |                 Purpose                  |
-|________________________________|__________________________________________|
-|         `index.html`           | The whole app (HTML, CSS and JavaScript) |
-|     `manifest.webmanifest`     |        Makes the app installable         |
-|            `sw.js`             |      Service worker for offline use      |
-| `icon-192.png`, `icon-512.png` |                App icons                 |
+
+| File | Purpose |
+| --- | --- |
+| `index.html` | The whole app (HTML, CSS and JavaScript) |
+| `manifest.webmanifest` | Makes the app installable |
+| `sw.js` | Service worker for offline use |
+| `icon-192.png`, `icon-512.png` | App icons |
 
 Technical notes:
 - Plain JavaScript, no libraries.
 - State is saved in IndexedDB. The app version migrates old saves automatically, so updates do not delete progress.
 - XP is an append-only ledger: levels and skill levels are always calculated from it.
 - Dates are handled as local `YYYY-MM-DD` strings.
-
----
-
-## License
-
-Personal project. Add a license here if you decide to share it.
