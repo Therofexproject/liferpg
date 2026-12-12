@@ -221,11 +221,29 @@ body::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:3;opac
 .rflash{animation:rflash .9s ease-out}
 .q.miss.heavy{animation:pulsebad 2.2s ease-in-out infinite}
 }
-input[type=color]{padding:3px;height:46px;cursor:pointer}
+input[type=range]{-webkit-appearance:auto;appearance:auto;padding:0;background:none;border:0;height:30px;accent-color:var(--red2);margin-bottom:8px}
+input.inv{border-color:var(--bad);outline:1px solid var(--bad)}
+.cp{position:relative;width:100%;max-width:340px;aspect-ratio:1;margin:12px auto;border-radius:12px;overflow:hidden;touch-action:none;border:1px solid var(--bd);cursor:crosshair}
+.cp canvas{width:100%;height:100%;display:block}
+.cpk{position:absolute;width:24px;height:24px;border:3px solid #fff;border-radius:50%;box-shadow:0 0 0 1px #000,0 2px 8px rgba(0,0,0,.55);transform:translate(-50%,-50%);pointer-events:none}
+.cslot{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:10px;background:var(--in);border:2px solid var(--bd);color:var(--tx);font:inherit;text-align:left;line-height:1.2}
+.cslot.on{border-color:var(--red2)}
+.cdot{width:30px;height:30px;border-radius:50%;border:1px solid var(--bd);flex:none}
 .mrow{display:flex;align-items:center;gap:12px;width:100%;padding:11px 14px;margin-bottom:8px;background:var(--sf);border:1px solid var(--bd);border-radius:10px;color:var(--tx);font:inherit;text-align:left}
 .mi{width:38px;height:38px;border-radius:10px;background:var(--soft);display:grid;place-items:center;color:var(--red2);flex:none}
 .mi svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .sh{display:flex;align-items:center;gap:6px;margin-bottom:12px}
+.ttl{border-bottom:1px dotted currentColor;cursor:pointer}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:8px 0 4px}
+.seg button{padding:9px 6px;border-radius:8px;border:1px solid var(--bd);background:var(--in);color:var(--tx);font:inherit;font-size:14px}
+.seg button[aria-pressed=true]{background:var(--red);color:var(--on);border-color:var(--red)}
+.ar{display:flex;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--bd)}.ar:last-child{border:0}
+.ar.lock{opacity:.62}
+.tc{font-size:11px;padding:1px 7px;border-radius:9px;border:1px solid currentColor;margin-left:7px;white-space:nowrap}
+.eqb{background:var(--red);color:var(--on);border:0;border-radius:8px;padding:7px 12px;font:inherit;font-size:14px;font-weight:600;flex:none}
+.eqd{color:var(--red2);font-size:13px;font-weight:700;flex:none}
+.hrow{display:flex;align-items:center;justify-content:space-between;margin-top:14px}.hrow h2{margin:0}
+.plus{width:34px;height:34px;border-radius:50%;border:1px solid var(--bd);background:var(--sf);color:var(--red2);font:400 24px/1 var(--sans);display:grid;place-items:center;padding:0 0 2px;margin:6px 0 4px;flex:none}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-delay:0s!important;transition-duration:.01ms!important}}
 </style>
 </head>
@@ -340,9 +358,126 @@ const DEFAULT_SIDE=(()=>{
   ];
 })();
 function syncTheme(){THEME_OV=S.themeOv||{};try{localStorage.setItem('lrpg-ov',JSON.stringify(THEME_OV))}catch(e){}applyTheme(S.theme||'ember')}
+// ---------- Achievements and titles ----------
+const TIERS={common:{n:'Common',c:'#9aa0a6'},rare:{n:'Rare',c:'#4f9be8'},epic:{n:'Epic',c:'#c070e6'},legendary:{n:'Legendary',c:'#e6b23c'},mythic:{n:'Mythic',c:'#ff5a5a'}};
+const TIER_ORDER=['common','rare','epic','legendary','mythic'];
+// A(id, name, description, tier, group, metric, target, title it unlocks, secret)
+const DEFS=(()=>{const A=(id,name,desc,tier,cat,k,t,title,secret)=>({id,name,desc,tier,cat,k,t,title,secret});return[
+  A('q1','First Blood','Complete your first quest.','common','Quests','quests',1),
+  A('q25','Warming Up','Complete 25 quests.','common','Quests','quests',25,'Apprentice'),
+  A('q100','Centurion','Complete 100 quests.','rare','Quests','quests',100,'Centurion'),
+  A('q500','Relentless','Complete 500 quests.','epic','Quests','quests',500,'The Relentless'),
+  A('q1500','Unstoppable','Complete 1,500 quests.','legendary','Quests','quests',1500,'Unstoppable'),
+  A('q5000','Beyond Limits','Complete 5,000 quests.','mythic','Quests','quests',5000,'Limitbreaker'),
+  A('l5','Rising','Reach level 5.','common','Levels','level',5,'Adventurer'),
+  A('l10','Seasoned','Reach level 10.','rare','Levels','level',10,'Veteran'),
+  A('l20','Champion','Reach level 20.','epic','Levels','level',20,'Champion'),
+  A('l30','Warlord','Reach level 30.','legendary','Levels','level',30,'Warlord'),
+  A('l40','Mythbound','Reach level 40.','mythic','Levels','level',40,'Mythbound'),
+  A('l50','Living Legend','Reach level 50.','mythic','Levels','level',50,'Living Legend'),
+  A('s3','On a Roll','Reach a 3-day streak.','common','Streaks','streak',3),
+  A('s7','Steadfast','Reach a 7-day streak.','rare','Streaks','streak',7,'Steadfast'),
+  A('s14','Fortnight Flame','Reach a 14-day streak.','rare','Streaks','streak',14),
+  A('s30','Ironwill','Reach a 30-day streak.','epic','Streaks','streak',30,'Ironwill'),
+  A('s60','Unshakable','Reach a 60-day streak.','epic','Streaks','streak',60),
+  A('s100','The Unbroken','Reach a 100-day streak.','legendary','Streaks','streak',100,'The Unbroken'),
+  A('s365','Eternal Flame','Reach a 365-day streak.','mythic','Streaks','streak',365,'Eternal Flame'),
+  A('sv1','Close Call','Have a streak saver rescue your streak.','common','Streaks','savers',1),
+  A('ph','Phoenix','Complete a quest after being away for 7 days or more.','rare','Streaks','comebacks',1,'Phoenix'),
+  A('b1','Monster Hunter','Defeat your first mini-boss.','common','Mini-bosses','bossWins',1,'Monster Hunter'),
+  A('b5','Slayer','Defeat 5 mini-bosses.','rare','Mini-bosses','bossWins',5,'Slayer'),
+  A('b10','The Executioner','Defeat 10 mini-bosses.','epic','Mini-bosses','bossWins',10,'The Executioner'),
+  A('b25','Bossbane','Defeat 25 mini-bosses.','legendary','Mini-bosses','bossWins',25,'Bossbane'),
+  A('bl','Giant Killer','Defeat a Legend-rank mini-boss.','legendary','Mini-bosses','legendWins',1,'Giant Killer'),
+  A('br','Avenger','Defeat a mini-boss that came back for revenge.','epic','Mini-bosses','revengeWins',1,'Avenger'),
+  A('br3','Vengeance Incarnate','Defeat 3 mini-bosses that came back for revenge.','legendary','Mini-bosses','revengeWins',3,'Vengeance'),
+  A('k5','Specialist','Get any skill to level 5.','common','Skills','skillMax',5),
+  A('k10','Expert','Get any skill to level 10.','rare','Skills','skillMax',10,'Expert'),
+  A('k20','Master','Get any skill to level 20.','epic','Skills','skillMax',20,'Master'),
+  A('k35','Grandmaster','Get any skill to level 35.','legendary','Skills','skillMax',35,'Grandmaster'),
+  A('a5','Well-Rounded','Get every skill to level 5.','rare','Skills','skillMin',5,'All-Rounder'),
+  A('a10','Renaissance','Get every skill to level 10.','epic','Skills','skillMin',10,'Renaissance Soul'),
+  A('a20','Paragon','Get every skill to level 20.','legendary','Skills','skillMin',20,'Paragon'),
+  A('r1','Look Back','Write your first weekly review.','common','Habits','reviews',1),
+  A('r10','Self-Aware','Write 10 weekly reviews.','rare','Habits','reviews',10,'Reflective'),
+  A('r26','Half-Year Chronicle','Write 26 weekly reviews.','epic','Habits','reviews',26),
+  A('r52','The Chronicler','Write 52 weekly reviews.','legendary','Habits','reviews',52,'The Chronicler'),
+  A('p1','Flawless Day','Finish every daily quest in one day (with at least 3 daily quests).','common','Habits','perfect',1),
+  A('p10','Perfectionist','Have 10 flawless days.','rare','Habits','perfect',10,'Perfectionist'),
+  A('p50','Immaculate','Have 50 flawless days.','epic','Habits','perfect',50,'Immaculate'),
+  A('sd10','Wanderer','Complete 10 side quests.','common','Habits','sideDone',10,'Wanderer'),
+  A('sd100','Jack of All Trades','Complete 100 side quests.','epic','Habits','sideDone',100,'Jack of All Trades'),
+  A('c10','Planner','Complete 10 calendar quests.','common','Habits','cal',10),
+  A('c50','Strategist','Complete 50 calendar quests.','rare','Habits','cal',50,'Strategist'),
+  A('e25','Early Bird','Complete 25 quests before 8 in the morning.','rare','Habits','early',25,'Early Bird'),
+  A('e100','Dawnbringer','Complete 100 quests before 8 in the morning.','epic','Habits','early',100,'Dawnbringer'),
+  A('n25','Night Owl','Complete 25 quests late at night (10 pm to 4 am).','rare','Secret','night',25,'Night Owl',true),
+  A('rd','Redeemed','Clear a pile of 5 or more missed days of one quest.','rare','Secret','redeemed',1,'Redeemed',true)
+]})();
+const TITLES=[{name:'Newcomer',tier:'common',by:null}].concat(DEFS.filter(d=>d.title).map(d=>({name:d.title,tier:d.tier,by:d}))).sort((a,b)=>TIER_ORDER.indexOf(a.tier)-TIER_ORDER.indexOf(b.tier));
+const titleTier=n=>(TITLES.find(t=>t.name===n)||{tier:'common'}).tier;
+const titleColor=n=>sc(TIERS[titleTier(n)].c);
+function achCtx(){
+  const L=S.ledger,hr=e=>new Date(e.date).getHours();let quests=0,early=0,night=0,cal=0;const calIds=new Set();
+  for(const e of L){
+    if(e.type==='quest'){quests++;const h=hr(e);if(h<8)early++;if(h>=22||h<4)night++;if(e.reason==='Calendar quest completed'){cal++;calIds.add(e.questId)}}
+    else if(e.type==='correction'){quests--;const h=hr(e);if(h<8)early--;if(h>=22||h<4)night--;if(calIds.has(e.questId))cal--}
+  }
+  const sk=S.attrs.map(a=>skLv(a).l);
+  return{quests:Math.max(0,quests),early:Math.max(0,early),night:Math.max(0,night),cal:Math.max(0,cal),level:level().l,streak:S.streak.best,skillMax:Math.max(...sk),skillMin:Math.min(...sk),
+    reviews:Object.keys(S.reviews).length,bossWins:S.stats.bossWins,legendWins:S.stats.legendWins,revengeWins:S.stats.revengeWins,sideDone:Math.max(0,S.stats.sideDone),
+    perfect:S.stats.perfectDays,comebacks:S.stats.comebacks,redeemed:S.stats.redeemed,savers:S.stats.saversUsed};
+}
+const achQueue=[];
+// unlock everything that is now earned; a new title is equipped automatically (the best new one if several arrive together)
+function syncAch(silent){
+  const c=achCtx();let ch=false,best=null;
+  for(const d of DEFS){
+    if(S.ach[d.id]||(c[d.k]||0)<d.t)continue;
+    S.ach[d.id]=today();ch=true;
+    if(d.title){if(!S.titles.includes(d.title))S.titles.push(d.title);if(!best||TIER_ORDER.indexOf(d.tier)>=TIER_ORDER.indexOf(best.tier))best=d}
+    if(!silent)achQueue.push({d,eq:false});
+  }
+  if(best&&(!silent||S.character.title==='Newcomer')){S.character.title=best.title;const q=achQueue.find(x=>x.d===best);if(q)q.eq=true}
+  return ch;
+}
+function showAch(){
+  if(!achQueue.length||document.querySelector('.lvup.ach'))return;
+  const {d,eq}=achQueue.shift(),col=sc(TIERS[d.tier].c),ov=document.createElement('div');ov.className='lvup ach';
+  let parts='';if(!rm()&&TIER_ORDER.indexOf(d.tier)>=2)for(let i=0;i<30;i++)parts+=`<i style="--a:${Math.random()*360}deg;--d:${90+Math.random()*120}px;--s:${4+Math.random()*6}px;--c:${col};animation-delay:${Math.random()*.15}s"></i>`;
+  ov.innerHTML=`<div class="lvbox" role="status" style="border-color:${col}"><div class="lvglow" style="background:radial-gradient(circle,${col}55,transparent 65%)"></div>${parts}<div class="lvtxt">Achievement unlocked</div>
+  <svg viewBox="0 0 24 24" width="46" height="46" fill="none" stroke="${col}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="margin:6px 0" aria-hidden="true"><path d="M8 4h8v5a4 4 0 0 1-8 0V4zM8 6H5a2 2 0 0 0 2 4M16 6h3a2 2 0 0 1-2 4M12 13v4M9 20h6"/></svg>
+  <div style="font:700 24px var(--serif);color:${col}">${esc(d.name)}</div><div class="mu" style="margin-top:4px">${esc(d.desc)}</div><div style="margin-top:6px;font-size:12px;color:${col}">${TIERS[d.tier].n}</div>
+  ${eq?`<div style="margin-top:10px">New title equipped: <b>${esc(d.title)}</b></div>`:d.title?`<div class="mu" style="margin-top:10px">New title unlocked: <b>${esc(d.title)}</b></div>`:''}</div>`;
+  const done=()=>{ov.remove();setTimeout(showAch,150)};ov.onclick=done;document.body.appendChild(ov);setTimeout(()=>{if(ov.isConnected)done()},3200);
+}
+function arsHTML(){
+  const own=new Set(S.titles),tot=DEFS.length,c=achCtx();
+  const tabs=`<div class="seg"><button data-at="t" aria-pressed="${arsTab==='t'}">Titles ${own.size}/${TITLES.length}</button><button data-at="a" aria-pressed="${arsTab==='a'}">Achievements ${Object.keys(S.ach).length}/${tot}</button></div>`;
+  let body='';
+  if(arsTab==='t'){
+    body=TITLES.map(t=>{const has=own.has(t.name),col=sc(TIERS[t.tier].c),on=S.character.title===t.name,by=t.by;
+      const info=has?(by?'Earned '+short(S.ach[by.id]||today()):'Starter title'):(by&&by.secret?'Secret: keep playing to find out':'Unlock: '+(by?by.name+' · '+by.desc:''));
+      return `<div class="ar ${has?'':'lock'}"><div class="n"><b style="color:${has?col:'var(--mu)'}">${has||!(by&&by.secret)?esc(t.name):'???'}</b><span class="tc" style="color:${col}">${TIERS[t.tier].n}</span><div class="mu" style="font-size:13px">${esc(info)}</div></div>${on?'<span class="eqd">Equipped</span>':has?`<button class="eqb" data-eq="${esc(t.name)}">Equip</button>`:''}</div>`}).join('');
+  }else{
+    const cats=[...new Set(DEFS.map(d=>d.cat))];
+    body=cats.map(cat=>{const ds=DEFS.filter(d=>d.cat===cat);return `<div class="mu" style="margin:12px 0 2px">${cat} · ${ds.filter(d=>S.ach[d.id]).length}/${ds.length}</div>`+ds.map(d=>{
+      const u=S.ach[d.id],col=sc(TIERS[d.tier].c),cur=Math.min(d.t,c[d.k]||0),hide=d.secret&&!u;
+      return `<div class="ar ${u?'':'lock'}"><div class="n"><b style="color:${u?col:'var(--tx)'}">${hide?'???':esc(d.name)}</b><span class="tc" style="color:${col}">${TIERS[d.tier].n}</span>${u?' <span style="color:'+col+'">✓</span>':''}
+        <div class="mu" style="font-size:13px">${hide?'A secret achievement':esc(d.desc)}${u?' · '+short(u):''}</div>
+        ${!u&&!hide?`<div class="bar" style="height:5px;margin:6px 0 2px"><i style="width:${cur/d.t*100}%;background:${col}"></i></div><div class="mu" style="font-size:12px">${cur.toLocaleString()} / ${d.t.toLocaleString()}</div>`:''}
+        ${d.title&&!hide?`<div style="font-size:12px;margin-top:2px">Title: <b>${esc(d.title)}</b></div>`:''}</div></div>`}).join('')}).join('');
+  }
+  return `<div class="ov c" id="arsov"><div class="modal"><div class="card"><div class="mu">Equipped title</div><div style="font:700 26px var(--serif);color:${titleColor(S.character.title)};margin-bottom:2px">${esc(S.character.title)}</div>
+  <div class="mu" style="margin-bottom:4px">New titles equip themselves when you earn them. Tap Equip to wear any title you own.</div>${tabs}${body}<button class="btn alt" id="arsclose" style="margin-top:12px">Close</button></div></div></div>`;
+}
 function migrate(){ // old saves get new fields, nothing is removed
   if(!S.events)S.events=[];
   if(!S.reviews)S.reviews={};
+  if(!S.stats){const hist=(S.bossHist||[]).filter(h=>h.status==='defeated').length+(S.boss&&S.boss.status==='defeated'?1:0);
+    S.stats={bossWins:hist,legendWins:0,revengeWins:0,sideDone:S.ledger.filter(e=>e.reason==='Side quest completed').length,perfectDays:0,perfectLast:null,comebacks:0,redeemed:0,saversUsed:0}}
+  if(!S.ach){S.ach={};S.titles=['Newcomer']}
+  if(!S.titles)S.titles=['Newcomer'];
   if(!S.themeOv)S.themeOv=(typeof THEME_OV==='object'&&Object.keys(THEME_OV).length)?THEME_OV:{};
   if(!S.sideCfg)S.sideCfg={on:true,base:.2,step:.1,max:.85,second:.2};
   if(!S.sideLib)S.sideLib=DEFAULT_SIDE.map(t=>({...t,tiers:t.tiers.map(x=>({...x})),on:true,keep:false,custom:false}));
@@ -352,6 +487,7 @@ function migrate(){ // old saves get new fields, nothing is removed
   if(!S.levelCurve)S.levelCurve={base:100,growth:1.1};
   if(!S.skillCurve)S.skillCurve={base:60,growth:1.06};
   S.quests.forEach(q=>{if(!q.created)q.created=today()});
+  if(!S.achInit&&S.skillCurve&&S.streak&&S.levelCurve){S.achInit=true;syncAch(true)}   // existing progress is credited quietly, with no celebration
   if(!S.pun)S.pun={on:true,paused:false,pct:25,cap:30,revenge:true,forfeits:false,forfeitList:FORFEITS0.slice(),pass:1,passNext:addD(today(),21),last:addD(today(),-1),missed:[]};
   if(S.levelCurve.growth===1.12&&!S.levelCurve.edited)S.levelCurve.growth=1.1;
   if(!S.streak)S.streak={count:0,best:0,last:null,saver:0,consec:0};
@@ -446,8 +582,8 @@ function syncSide(){
 async function toggleSide(id){
   const i=S.side.items.find(x=>x.id===id);if(!i)return;
   const now=!i.done,xp=xpOf(i.diff);
-  if(now){addXP(xp,i.text,i.id,i.attr,'Side quest completed','quest');i.done=true;i.doneDay=today();if(!i.forfeit)tickStreak()}
-  else{addXP(-xp,i.text,i.id,i.attr,'Completion undone','correction');i.done=false;i.doneDay=null}
+  if(now){addXP(xp,i.text,i.id,i.attr,'Side quest completed','quest');i.done=true;i.doneDay=today();if(!i.forfeit){tickStreak();S.stats.sideDone++}}
+  else{addXP(-xp,i.text,i.id,i.attr,'Completion undone','correction');i.done=false;i.doneDay=null;if(!i.forfeit)S.stats.sideDone--}
   fx=mkFx(`[data-sd="${id}"]`,xp,i.attr,now);
   await save();render();
 }
@@ -545,7 +681,9 @@ async function toggle(id,dir){
   const nn=dir<0?Math.max(0,n-1):(n>=t?n-1:n+1),was=n>=t,now=nn>=t;
   q.prog={k,n:nn};q.doneKey=now?k:null;
   if(q.days){q.sd.done=now;q.sd.doneDay=now?today():null}
-  if(now)S.pun.missed=S.pun.missed.filter(x=>!(x.kind==='q'&&x.ref===q.id));
+  if(now){const keep=[];for(const x of S.pun.missed){if(x.kind==='q'&&x.ref===q.id){if(x.n>=5)S.stats.redeemed++}else keep.push(x)}S.pun.missed=keep;
+    const dl=S.quests.filter(z=>z.type==='daily'&&!z.days&&z.created<=today());   // flawless day: every daily quest done
+    if(dl.length>=3&&dl.every(isDone)&&S.stats.perfectLast!==today()){S.stats.perfectDays++;S.stats.perfectLast=today()}}
   if(nn>n)tickStreak();
   if(!was&&now)addXP(xp,q.name,q.id,q.attr,'Quest completed','quest');
   else if(was&&!now)addXP(-xp,q.name,q.id,q.attr,'Completion undone','correction');
@@ -574,16 +712,17 @@ function settleStreak(){
   const dis=S.attrs.find(a=>a.name==='Discipline'),have0=dis?Math.max(0,skXP(dis)):0;let have=have0;
   while(st.last&&addD(st.last,1)<t){
     const d=addD(st.last,1);
-    if(S.pun.paused){st.last=d;ch=true;continue}   // Break (sick / away): nothing is lost, whatever the punishment mode
+    if(S.pun.paused){st.last=d;ch=true;continue}
+    st.away=(st.away||0)+1;   // Break (sick / away): nothing is lost, whatever the punishment mode
     if(st.count>0){
-      if(st.saver){st.saver=0;st.count++;st.best=Math.max(st.best,st.count);st.consec=0;streakMsgs.push('Streak saver used')}
+      if(st.saver){st.saver=0;st.count++;st.best=Math.max(st.best,st.count);st.consec=0;streakMsgs.push('Streak saver used');S.stats.saversUsed++}
       else{st.count=0;st.consec=0;st.lapse=0}                        // the day the streak is lost: nothing else happens
     }else if(dc.on&&dis){                                             // every further missed day drains Discipline, faster each day
       st.lapse=(st.lapse||0)+1;
       const p=Math.min(have,Math.round(dc.base*Math.pow(dc.growth,st.lapse-1)));
       if(p>0){have-=p;lost+=p;S.ledger.push({id:uid(),amount:-p,source:'Inactivity',date:new Date(d+'T20:00:00').toISOString(),questId:null,attr:dis.id,reason:'Missed day '+st.lapse+' after the streak ended',type:'decay'})}
-      if(have<=0){st.last=addD(t,-1);ch=true;break}
-    }else{st.last=addD(t,-1);ch=true;break}
+      if(have<=0){st.away+=diff(d,addD(t,-1));st.last=addD(t,-1);ch=true;break}
+    }else{st.away+=diff(d,addD(t,-1));st.last=addD(t,-1);ch=true;break}
     st.last=d;ch=true;
   }
   if(lost>0)streakMsgs.push('Discipline −'+lost);
@@ -593,6 +732,7 @@ function settleStreak(){
 // saver was used) earn a saver; you can hold one at a time.
 function tickStreak(){
   const st=S.streak,t=today();settleStreak();if(st.last===t)return;
+  if((st.away||0)>=7)S.stats.comebacks++;st.away=0;
   st.count=st.count>0?st.count+1:1;st.lapse=0;st.consec++;st.last=t;st.best=Math.max(st.best,st.count);
   const xp=streakXP(st.count),at=(S.attrs.find(a=>a.name==='Discipline')||{}).id||null;
   addXP(xp,'Daily streak',null,at,'Streak day '+st.count,'checkin');
@@ -630,7 +770,7 @@ function activeRem(){
 }
 
 /* ---------- UI ---------- */
-let S,setSec=null,cust=null,custRep=null,pnote='',bossAsk=false,smg=false,sed=null,skSel=null,qf=null,reorder=false,popAnim=false,tabAnim=false,fx=null,shownLevel=null,barPrev={},tab='home',charOpen=false,weekOff=0,rev=null,cm=null,sel=today(),form=null,askDel=null,pendImp=null,note='',qOpen=false;
+let S,arsOpen=false,arsTab='t',sqAdd=null,setSec=null,cust=null,custRep=null,pnote='',bossAsk=false,smg=false,sed=null,skSel=null,qf=null,reorder=false,popAnim=false,tabAnim=false,fx=null,shownLevel=null,barPrev={},tab='home',charOpen=false,weekOff=0,rev=null,cm=null,sel=today(),form=null,askDel=null,pendImp=null,note='',qOpen=false;
 const delBtns=(id,k)=>askDel&&askDel.id===id?`<button class="del" data-yes="1" style="color:var(--red2)">Delete</button><button class="del" data-no="1">Cancel</button>`:`<button class="del" data-${k}="${id}" aria-label="Delete">✕</button>`;
 const IC={home:'<path d="M3 11l9-8 9 8v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/>',
 quests:'<path d="M9 6h11M9 12h11M9 18h11M3.5 6l1.2 1.2L7 4.8M3.5 12l1.2 1.2L7 10.8M3.5 18l1.2 1.2L7 16.8"/>',
@@ -684,7 +824,7 @@ function skillDetail(){
 function charHTML(){
   const {l,r,n}=level(),done=Math.max(0,S.ledger.filter(e=>e.type==='quest').length-S.ledger.filter(e=>e.type==='correction').length);
   return `<div class="ov c" id="charov"><div class="modal"><div class="card" role="dialog" aria-label="Character details">
-  <div style="display:flex;align-items:center;gap:14px"><div class="lvbig">${l}</div><div style="min-width:0"><div style="font:600 19px var(--serif);overflow-wrap:anywhere">${esc(S.character.name)}</div><div class="mu">${esc(S.character.title)} · ${esc(S.character.class)}</div></div></div>
+  <div style="display:flex;align-items:center;gap:14px"><div class="lvbig">${l}</div><div style="min-width:0"><div style="font:600 19px var(--serif);overflow-wrap:anywhere">${esc(S.character.name)}</div><div class="mu"><span class="ttl" data-ttl="1" style="color:${titleColor(S.character.title)}">${esc(S.character.title)}</span> · ${esc(S.character.class)}</div></div></div>
   <div class="bar" style="margin-top:12px"><i data-bar="cd" data-lvl="${l}" data-to="${r/n*100}" style="width:${r/n*100}%"></i></div><div class="mu">${r} / ${n} XP · ${n-r} XP to level ${l+1}</div>
   <div class="mu" style="margin-bottom:10px">Streak ${S.streak.count} · Best ${S.streak.best} · ${S.streak.saver?'Streak saver ready':'Saver in '+(4-S.streak.consec)+' more day'+(4-S.streak.consec===1?'':'s')}</div>
   <div class="stats"><div class="stat"><b data-count="${total()}">${total()}</b><span>Total XP</span></div><div class="stat"><b data-count="${done}">${done}</b><span>Quests done</span></div><div class="stat"><b data-count="${Object.keys(S.reviews).length}">${Object.keys(S.reviews).length}</b><span>Reviews</span></div></div>
@@ -734,13 +874,42 @@ function setMenuHTML(){
     side:S.sideCfg.on?`On · ${S.sideLib.filter(x=>x.on).length} ready`:'Off',pun:S.pun.on?(S.pun.paused?'On · paused':'On'):'Off',decay:S.decay.on?`On · starts at −${S.decay.base} XP a day`:'Off',backup:'Export or restore your data'};
   return Object.keys(SECT).map(k=>`<button class="mrow" data-ss="${k}"><span class="mi"><svg viewBox="0 0 24 24" aria-hidden="true">${SIC[k]}</svg></span><div class="n">${SECT[k]}<div class="mu">${sub[k]}</div></div><span class="mu" style="font-size:22px">›</span></button>`).join('');
 }
+// Square colour picker: across = hue, up/down = light to dark, plus a saturation slider and a hex code box
+const CP_LMAX=97,CP_LMIN=3;let cpState={slot:'a',h:0,s:100,l:50};
+const hslRGB=(h,s,l)=>{s/=100;l/=100;const k=n=>(n+h/30)%12,a=s*Math.min(l,1-l),f=n=>l-a*Math.max(-1,Math.min(k(n)-3,Math.min(9-k(n),1)));return[f(0)*255,f(8)*255,f(4)*255]};
+const hslToHex=(h,s,l)=>toHex(hslRGB(h,s,l));
+function hexToHsl(hex){const [r,g,b]=hx(hex).map(v=>v/255),mx=Math.max(r,g,b),mn=Math.min(r,g,b),l=(mx+mn)/2;let h=0,sat=0;
+  if(mx!==mn){const d=mx-mn;sat=l>.5?d/(2-mx-mn):d/(mx+mn);h=mx===r?(g-b)/d+(g<b?6:0):mx===g?(b-r)/d+2:(r-g)/d+4;h*=60}return{h,s:sat*100,l:l*100}}
+const cpFrom=hex=>{const o=hexToHsl(hex);cpState.h=o.h;cpState.s=o.s;cpState.l=o.l};
+function cpDraw(){const c=$('cpc');if(!c)return;const N=c.width,x=c.getContext('2d'),img=x.createImageData(N,N);
+  for(let py=0;py<N;py++){const l=CP_LMAX-py/(N-1)*(CP_LMAX-CP_LMIN);for(let px=0;px<N;px++){const [r,g,b]=hslRGB(px/(N-1)*359.99,cpState.s,l),i=(py*N+px)*4;img.data[i]=r;img.data[i+1]=g;img.data[i+2]=b;img.data[i+3]=255}}
+  x.putImageData(img,0,0)}
+function cpPlace(){const k=$('cpk');if(!k)return;k.style.left=Math.max(0,Math.min(100,cpState.h/360*100))+'%';k.style.top=Math.max(0,Math.min(100,(CP_LMAX-cpState.l)/(CP_LMAX-CP_LMIN)*100))+'%'}
+function cpApply(hex,fromBox){
+  cust[cpState.slot]=hex;if($('cph')&&fromBox!=='hex'){$('cph').value=hex;$('cph').classList.remove('inv')}
+  document.querySelectorAll('.cdot').forEach(d=>{d.style.background=cust[d.dataset.slot]});
+  const q=$('ccsq');if(q)q.style.background=`linear-gradient(90deg,${cust.a} 50%,${cust.b} 50%)`;
+  paint(mkTheme(cust.a,cust.b,'prev','Preview'));
+}
+function cpInit(){
+  const box=$('cp');if(!box)return;cpDraw();cpPlace();
+  const pick=e=>{const r=box.getBoundingClientRect(),x=Math.max(0,Math.min(1,(e.clientX-r.left)/r.width)),y=Math.max(0,Math.min(1,(e.clientY-r.top)/r.height));
+    cpState.h=x*359.99;cpState.l=CP_LMAX-y*(CP_LMAX-CP_LMIN);cpPlace();cpApply(hslToHex(cpState.h,cpState.s,cpState.l))};
+  box.onpointerdown=e=>{e.preventDefault();try{box.setPointerCapture(e.pointerId)}catch(_){}pick(e);box.onpointermove=pick};
+  box.onpointerup=box.onpointercancel=()=>{box.onpointermove=null};
+}
 function colorsHTML(){
-  const cur=themeOf(S.theme);if(!cust)cust={a:cur.a,b:cur.b};
+  const cur=themeOf(S.theme);if(!cust){cust={a:cur.a,b:cur.b};cpState.slot='a';cpFrom(cust.a)}
   const all=THEMES.map(t=>themeOf(t.id));
   const sw=(t,at,on)=>`<button class="sw" ${at} aria-pressed="${on}" aria-label="${esc(t.name)}"><span class="sq" style="background:linear-gradient(90deg,${t.a} 50%,${t.b} 50%)"></span><span class="mu">${esc(t.name)}</span></button>`;
   return `<div class="card"><div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px">${all.map(t=>sw(t,`data-th="${t.id}"`,cur.id===t.id)).join('')}</div></div>
-  <h2>Make your own</h2><div class="card"><div class="two"><div><label>Color 1 (accent)</label><input type="color" id="cc1" value="${cust.a}"></div><div><label>Color 2 (background)</label><input type="color" id="cc2" value="${cust.b}"></div></div>
-  <div style="display:flex;align-items:center;gap:12px;margin:0 0 12px"><span class="sq" id="ccsq" style="width:56px;flex:none;background:linear-gradient(90deg,${cust.a} 50%,${cust.b} 50%)"></span><div class="mu">The app shows your colors right away. Pick which theme they replace to keep them.</div></div>
+  <h2>Make your own</h2><div class="card"><div class="two">
+  <button class="cslot ${cpState.slot==='a'?'on':''}" data-cs="a" aria-pressed="${cpState.slot==='a'}"><span class="cdot" data-slot="a" style="background:${cust.a}"></span><span>Color 1<div class="mu" style="font-size:12px">accent</div></span></button>
+  <button class="cslot ${cpState.slot==='b'?'on':''}" data-cs="b" aria-pressed="${cpState.slot==='b'}"><span class="cdot" data-slot="b" style="background:${cust.b}"></span><span>Color 2<div class="mu" style="font-size:12px">background</div></span></button></div>
+  <div class="cp" id="cp" aria-label="Color square: across is the shade, up and down is light to dark"><canvas id="cpc" width="150" height="150"></canvas><i id="cpk" class="cpk"></i></div>
+  <label>Saturation</label><input type="range" id="cps" min="0" max="100" value="${Math.round(cpState.s)}" aria-label="Saturation">
+  <label>Color code</label><input id="cph" value="${cust[cpState.slot]}" maxlength="7" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="#9e2500">
+  <div style="display:flex;align-items:center;gap:12px;margin:2px 0 12px"><span class="sq" id="ccsq" style="width:56px;flex:none;background:linear-gradient(90deg,${cust.a} 50%,${cust.b} 50%)"></span><div class="mu">The app shows your colors right away. Pick which theme they replace to keep them.</div></div>
   <label>Replace one of your themes</label><div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:6px">${all.map(t=>sw(t,`data-cr="${t.id}"`,custRep===t.id)).join('')}</div>
   ${custRep?`<div class="card" style="margin:12px 0 0;border-color:var(--red2)"><div style="margin-bottom:6px"><b>Replace ${esc(themeOf(custRep).name)} with your colors?</b></div><div class="mu" style="margin-bottom:10px">${esc(themeOf(custRep).name)} is deleted for good. Your colors take its place and stay saved.</div><button class="btn" id="cryes">Yes, replace it</button><button class="btn alt" id="crno">Cancel</button></div>`:''}</div>`;
 }
@@ -781,6 +950,18 @@ function setSecHTML(id){
     ${pendImp?'<div class="card"><div style="margin-bottom:8px">Replace current data with this backup?</div><button class="btn" id="doimp">Yes, replace</button><button class="btn alt" id="noimp">Cancel</button></div>':''}`;
   return '';
 }
+function readSq(){if(!sqAdd||!$('sqn'))return;sqAdd.name=$('sqn').value;sqAdd.attr=$('sqa').value;sqAdd.diff=$('sqd').value}
+function sqModalHTML(){
+  const f=sqAdd,opt=(v,t,c)=>`<option value="${v}" ${c==v?'selected':''}>${t}</option>`;
+  return `<div class="ov c" id="sqov"><div class="modal"><div class="card" id="sqc"><h2 style="margin:0 0 8px">New side quest</h2>
+  <input id="sqn" placeholder="What do you want to do?" maxlength="80" value="${esc(f.name)}">
+  <div class="two"><div><label>Category</label><select id="sqa">${opt('','None (player)',f.attr)}${S.attrs.map(a=>opt(a.id,esc(a.name),f.attr)).join('')}</select></div>
+  <div><label>Difficulty</label><select id="sqd">${opt('None','None +0',f.diff)}${Object.entries(S.xpTable).map(([k,v])=>opt(k,`${k} +${v}`,f.diff)).join('')}</select></div></div>
+  <div class="swr"><span>Stays until done</span><button class="swt" role="switch" aria-checked="${f.keep}" data-sqk="1" aria-label="Stays until done"><i></i></button></div>
+  <div class="mu" style="margin:-4px 0 8px">Off: it disappears when the day ends. On: it stays on your list until you check it.</div>
+  ${note?`<div style="color:var(--red2);font-size:14px;margin-bottom:8px">${esc(note)}</div>`:''}<button class="btn" id="sqadd">Add side quest</button><button class="btn alt" id="sqcancel">Cancel</button></div></div></div>`;
+}
+const keepMs=(id,fn)=>{const m=document.querySelector('#'+id+' .modal'),y=m?m.scrollTop:0;fn();const m2=document.querySelector('#'+id+' .modal');if(m2)m2.scrollTop=y};
 function readRev(){rev.text=$('rw').value}
 function readForm(){
   const f=form;f.title=$('et').value;f.date=$('ed').value||f.date;f.repeat=$('er').value;f.kind=$('ek').value;
@@ -1067,7 +1248,7 @@ function syncBoss(){
   }
   if(!S.boss&&today()>(S.firstDay||'0000')){S.boss=genBoss(rev);ch=true}   // nothing on your very first day
   const b=S.boss;
-  if(b&&b.status==='active'&&bossHP(b)<=0){b.status='defeated';b.defeatedOn=today();addXP(b.reward,'Mini-boss: '+b.name,null,null,'Weekly mini-boss defeated','boss');ch=true}
+  if(b&&b.status==='active'&&bossHP(b)<=0){b.status='defeated';b.defeatedOn=today();S.stats.bossWins++;if(b.rank==='Legend')S.stats.legendWins++;if(b.rage)S.stats.revengeWins++;addXP(b.reward,'Mini-boss: '+b.name,null,null,'Weekly mini-boss defeated','boss');ch=true}
   return ch;
 }
 const bossLeft=b=>{const n=diff(today(),addD(b.week,6));return n<=0?'last day':(n+1)+' days left'};
@@ -1142,6 +1323,8 @@ function afterRender(){
     fx=null}
   if(streakMsgs.length){const ms=streakMsgs;streakMsgs=[];if(!rm())ms.forEach((m,i)=>setTimeout(()=>{const el=document.querySelector('.stk');if(el)floatXP(el,m,/^(Discipline|Missed)/.test(m)?'#ff5a5a':m.startsWith('Free pass')?'#5cc8ff':(i?'#5cc8ff':'#ff8a3d'))},i*750))}
   punFx();
+  showAch();
+  if(tab==='settings'&&setSec==='colors')cpInit();
   const bb=S.boss;if(bb&&bb.revenge&&!bb.seen){bb.seen=true;save();revengeIntro(bb)}
   const L=level().l;if(shownLevel!=null&&L>shownLevel)celebrate(L);shownLevel=L;
 }
@@ -1149,18 +1332,18 @@ const FLAME='<path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-
 const SNOW='<path d="M11.5 9.00011L10 12.0001H14L12.5 15.0001M20 12.0001C20 16.4612 14.54 19.6939 12.6414 20.6831C12.4361 20.7901 12.3334 20.8436 12.191 20.8713C12.08 20.8929 11.92 20.8929 11.809 20.8713C11.6666 20.8436 11.5639 20.7901 11.3586 20.6831C9.45996 19.6939 4 16.4612 4 12.0001V8.21772C4 7.4182 4 7.01845 4.13076 6.67482C4.24627 6.37126 4.43398 6.10039 4.67766 5.88564C4.9535 5.64255 5.3278 5.50219 6.0764 5.22146L11.4382 3.21079C11.6461 3.13283 11.75 3.09385 11.857 3.07839C11.9518 3.06469 12.0482 3.06469 12.143 3.07839C12.25 3.09385 12.3539 3.13283 12.5618 3.21079L17.9236 5.22146C18.6722 5.50219 19.0465 5.64255 19.3223 5.88564C19.566 6.10039 19.7537 6.37126 19.8692 6.67482C20 7.01845 20 7.4182 20 8.21772V12.0001Z"/>';
 const CLOCK='<svg class="mkic" viewBox="-4 -2 24 24" fill="currentColor" aria-hidden="true"><path d="M9 11h2a1 1 0 0 1 0 2H8a.997.997 0 0 1-1-1V8a1 1 0 1 1 2 0v3zM1.869 6.861a1.5 1.5 0 1 1 2.077-1.76 7.967 7.967 0 0 1 1.126-.548A2.5 2.5 0 0 1 6.5 0h3a2.5 2.5 0 0 1 1.428 4.553c.39.154.767.337 1.126.548a1.5 1.5 0 1 1 2.077 1.76 8 8 0 1 1-12.263 0zM8 18A6 6 0 1 0 8 6a6 6 0 0 0 0 12zM6.5 2a.5.5 0 0 0 0 1h3a.5.5 0 0 0 0-1h-3z"/></svg>';
 function render(){
-  const c1=settleStreak(),c2=syncDays(),c3=syncBoss(),c4=syncSide(),c5=settlePun();if(c1||c2||c3||c4||c5)save();
+  const c1=settleStreak(),c2=syncDays(),c3=syncBoss(),c4=syncSide(),c5=settlePun(),c6=syncAch();if(c1||c2||c3||c4||c5||c6)save();
   const {l,r,n}=level(),app=$('app');
   $('nav').innerHTML=TABS.map(([k,t])=>`<button class="${tab===k?'on':''}" data-tab="${k}" aria-label="${t}" title="${t}"><svg viewBox="0 0 24 24" aria-hidden="true">${IC[k]}</svg></button>`).join('');
   let h='';
   if(tab==='home'){
     const daily=S.quests.filter(q=>q.type==='daily'||(q.days&&dayVisible(q))),weekly=S.quests.filter(q=>q.type==='weekly'&&!q.days),rem=activeRem();
-    h=`<button class="card hd" id="charopen" aria-label="Open character details"><div class="lv">${l}</div><div class="who"><div class="nm">${esc(S.character.name)} <span class="mu">· ${esc(S.character.title)}</span></div>
+    h=`<button class="card hd" id="charopen" aria-label="Open character details"><div class="lv">${l}</div><div class="who"><div class="nm">${esc(S.character.name)} <span class="mu">· <span class="ttl" data-ttl="1" style="color:${titleColor(S.character.title)}">${esc(S.character.title)}</span></span></div>
     <div class="bar"><i data-bar="hd" data-lvl="${l}" data-to="${r/n*100}" style="width:${r/n*100}%"></i></div><div class="mu">${r} / ${n} XP</div></div><span class="stk" role="img" aria-label="${S.streak.count} day streak, streak saver ${S.streak.saver?'ready':'not available'}"><span class="fl ${S.streak.count>0?'on':''}"><svg viewBox="0 0 24 24" aria-hidden="true">${FLAME}</svg><b>${S.streak.count}</b></span><span class="sv ${S.streak.saver?'on':''}"><svg viewBox="0 0 24 24" aria-hidden="true">${SNOW}</svg></span></span></button>${S.boss?bossCardHTML():''}
-    ${missedHTML()}<h2 style="margin-top:14px">Today</h2>${daily.map(q=>questRow(q,1)).join('')||'<div class="empty">No daily quests yet. Add one in Quests.</div>'}
+    ${missedHTML()}<div class="hrow"><h2>Today</h2><button class="plus" id="sqplus" aria-label="Add a side quest">+</button></div>${daily.map(q=>questRow(q,1)).join('')||'<div class="empty">No daily quests yet. Add one in Quests.</div>'}
     ${S.side.items.length?`<h2>Side quests</h2>${S.side.items.map(sideRow).join('')}`:''}
     ${rem.length?`<h2>Reminders</h2>${rem.map(remCard).join('')}`:''}
-    <h2>This week</h2>${weekly.map(q=>questRow(q,1)).join('')||'<div class="empty">No weekly quests yet.</div>'}${charOpen?charHTML():''}${bossOpen?bossHTML():''}`;
+    <h2>This week</h2>${weekly.map(q=>questRow(q,1)).join('')||'<div class="empty">No weekly quests yet.</div>'}${charOpen?charHTML():''}${bossOpen?bossHTML():''}${sqAdd?sqModalHTML():''}${arsOpen?arsHTML():''}`;
   }
   if(tab==='quests'){
     h=`<h1>Quests</h1>${qOpen?qFormHTML():`<div class="two"><button class="btn" id="qopen">Add quest</button><button class="btn alt" id="qre">${reorder?'Done':'Reorder'}</button></div>`}
@@ -1176,7 +1359,7 @@ function render(){
   afterRender();
 }
 
-const SEL='[data-ss],#ssback,[data-cr],#cryes,#crno,[data-punon],[data-pnrev],[data-pnfor],#pnsave,#pnfadd,[data-pnfd],#pausebtn,#bossyes,#bossno,[data-qk],[data-sdel],[data-sd],[data-sidetog],[data-dctog],#dcsave,#smopen,#smclose,#smgr,[data-smtg],[data-smed],[data-smdel],#smnew,#smrestore,#sedsave,#sedcancel,[data-sedkeep],#bossopen,#bossclose,#bossov,#bossreroll,[data-sk],#slv,[data-mv],#qre,[data-qs],[data-qd],[data-tm],[data-tem],#charopen,#charov,#charclose,[data-wk],[data-rt],#revopen,#saverev,#cancelrev,[data-th],#qopen,#qcancel,[data-pk],[data-yes],[data-no],[data-ownimp],#doimp,#noimp,[data-t],[data-tab],[data-d],[data-te],[data-day],[data-cm],[data-ee],[data-de],#add,#sn,#exp,#imp,#addev,#saveev,#cancelev';
+const SEL='[data-ttl],[data-at],[data-eq],#arsclose,#arsov,#sqplus,#sqadd,#sqcancel,#sqov,[data-sqk],[data-cs],[data-ss],#ssback,[data-cr],#cryes,#crno,[data-punon],[data-pnrev],[data-pnfor],#pnsave,#pnfadd,[data-pnfd],#pausebtn,#bossyes,#bossno,[data-qk],[data-sdel],[data-sd],[data-sidetog],[data-dctog],#dcsave,#smopen,#smclose,#smgr,[data-smtg],[data-smed],[data-smdel],#smnew,#smrestore,#sedsave,#sedcancel,[data-sedkeep],#bossopen,#bossclose,#bossov,#bossreroll,[data-sk],#slv,[data-mv],#qre,[data-qs],[data-qd],[data-tm],[data-tem],#charopen,#charov,#charclose,[data-wk],[data-rt],#revopen,#saverev,#cancelrev,[data-th],#qopen,#qcancel,[data-pk],[data-yes],[data-no],[data-ownimp],#doimp,#noimp,[data-t],[data-tab],[data-d],[data-te],[data-day],[data-cm],[data-ee],[data-de],#add,#sn,#exp,#imp,#addev,#saveev,#cancelev';
 document.addEventListener('click',async e=>{
   const t=e.target.closest(SEL);if(!t)return;const D=t.dataset;
   if(t.id==='doimp'){S=pendImp;pendImp=null;shownLevel=null;migrate();syncTheme();settle();await save();render()}
@@ -1209,13 +1392,27 @@ document.addEventListener('click',async e=>{
     if(!rewarded){const at=S.attrs.find(a=>a.name==='Discipline')||S.attrs[0];addXP(S.xpTable.Easy,'Weekly review',null,at&&at.id,'Weekly review submitted','review')}
     rev=null;note='';await save();render()}
   else if(D.th){S.theme=D.th;applyTheme(D.th);await save();render()}
+  else if(t.id==='sqplus'){sqAdd={name:'',attr:'',diff:'Easy',keep:false};note='';popAnim=true;render()}
+  else if(D.sqk){readSq();sqAdd.keep=!sqAdd.keep;render()}
+  else if(t.id==='sqcancel'){sqAdd=null;note='';render()}
+  else if(t.id==='sqov'){if(e.target===t){sqAdd=null;note='';render()}}
+  else if(t.id==='sqadd'){readSq();const name=sqAdd.name.trim();
+    if(!name){note='Write what the side quest is.';render();return}
+    S.side.items.push({id:uid(),tid:null,manual:true,text:name,diff:sqAdd.diff,attr:sqAdd.attr||null,keep:!!sqAdd.keep,day:today(),done:false,doneDay:null});
+    sqAdd=null;note='';await save();render()}
+  else if(D.ttl){arsOpen=true;arsTab='t';popAnim=true;render()}
+  else if(D.at){arsTab=D.at;keepMs('arsov',render)}
+  else if(D.eq){if(S.titles.includes(D.eq)){S.character.title=D.eq;keepMs('arsov',render);await save()}}
+  else if(t.id==='arsclose'){arsOpen=false;render()}
+  else if(t.id==='arsov'){if(e.target===t){arsOpen=false;render()}}
   else if(D.ss){setSec=D.ss;cust=null;custRep=null;render();window.scrollTo(0,0)}
   else if(t.id==='ssback'){setSec=null;cust=null;custRep=null;syncTheme();render();window.scrollTo(0,0)}
+  else if(D.cs){cpState.slot=D.cs;cpFrom(cust[D.cs]);render()}
   else if(D.cr){custRep=D.cr;render()}
   else if(t.id==='crno'){custRep=null;render()}
   else if(t.id==='cryes'){S.themeOv[custRep]=mkTheme(cust.a,cust.b,custRep,'Custom');S.theme=custRep;custRep=null;syncTheme();await save();render()}
   else if(D.pk)openPick(D.pk)
-  else if(D.tab){if(tab!==D.tab)tabAnim=true;tab=D.tab;reorder=false;setSec=null;cust=null;custRep=null;syncTheme();bossOpen=false;charOpen=false;askDel=null;render();window.scrollTo(0,0)}
+  else if(D.tab){if(tab!==D.tab)tabAnim=true;tab=D.tab;sqAdd=null;arsOpen=false;reorder=false;setSec=null;cust=null;custRep=null;syncTheme();bossOpen=false;charOpen=false;askDel=null;render();window.scrollTo(0,0)}
   else if(D.t)toggle(D.t,0);
   else if(D.tm)toggle(D.tm,-1);
   else if(D.te)toggleEv(D.te,D.o,0);
@@ -1304,9 +1501,13 @@ document.addEventListener('click',async e=>{
   else if(t.id==='imp')$('file').click();
 });
 document.addEventListener('input',e=>{
-  if(e.target.id==='cc1'||e.target.id==='cc2'){cust={a:$('cc1').value,b:$('cc2').value};paint(mkTheme(cust.a,cust.b,'prev','Preview'));const q=$('ccsq');if(q)q.style.background=`linear-gradient(90deg,${cust.a} 50%,${cust.b} 50%)`}
+  if(e.target.id==='cps'){cpState.s=Number(e.target.value);cpDraw();cpApply(hslToHex(cpState.h,cpState.s,cpState.l))}
+  else if(e.target.id==='cph'){let v=e.target.value.trim().toLowerCase();if(v&&v[0]!=='#')v='#'+v;
+    if(/^#([0-9a-f]{3}|[0-9a-f]{6})$/.test(v)){if(v.length===4)v='#'+v.slice(1).split('').map(c=>c+c).join('');e.target.classList.remove('inv');cpFrom(v);cpDraw();cpPlace();$('cps').value=Math.round(cpState.s);cpApply(v,'hex')}
+    else e.target.classList.add('inv')}
 });
 document.addEventListener('change',async e=>{
+  if(e.target.id==='cph'){e.target.value=cust[cpState.slot];e.target.classList.remove('inv');return}   // tidy the box: valid codes get their #, half-typed ones go back
   if(e.target.closest('#qcard')&&qf){readQf();if(e.target.id==='qt')render();return}
   if(e.target.closest('#evf')&&form){readForm();const id=e.target.id;
     if(id==='ek'&&!form.dt)form.diff=form.kind==='quest'?'Standard':'None';
