@@ -63,7 +63,8 @@ The app works offline after the first load.
 - Four color themes plus your own: pick two colors and replace any theme.
 - Animations (floating XP, level-up celebration, sword strikes) that respect your phone's "reduce motion" setting.
 
-( MUCH MORE COMMING SOON... )
+## All of that and much more
+( MORE STUFF COMMING SOON... )
 ---
 
 ## Your data
