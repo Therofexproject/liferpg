@@ -422,6 +422,25 @@ button.q{width:100%;text-align:left;color:var(--tx);font:inherit}
 .stpn{display:flex;gap:8px;margin:6px 0}.stpn>div{flex:1;display:flex;flex-direction:column}.stpn span{font-size:12px}.stpn strong{font-size:22px}
 .stbar{position:relative;height:8px;background:var(--track);border-radius:99px}.stbar i{display:block;height:100%;background:var(--red);border-radius:99px}.stbar u{position:absolute;top:-3px;width:2px;height:14px;background:var(--tx)}
 .sthard{border:1px solid var(--red2);border-radius:10px;padding:10px;margin:8px 0;text-align:left}.sthard .btn{width:100%;margin-top:8px}
+.card.shiny{position:relative;overflow:hidden;border-color:#f5c542;animation:shglow 4s ease-in-out var(--shd,0s) infinite}
+.card.shiny::after{content:"";position:absolute;top:0;bottom:0;left:0;width:45%;pointer-events:none;background:linear-gradient(90deg,transparent,rgba(255,232,160,.16),transparent);transform:translateX(-140%) skewX(-18deg);animation:shsweep 4s cubic-bezier(.4,0,.2,1) var(--shd,0s) infinite}
+.modal .card.shin{animation:shin .55s cubic-bezier(.2,.8,.2,1),shglow 4s ease-in-out .55s infinite}
+.shld .ringw{border-radius:50%;animation:shpulse 2s ease-in-out var(--shd,0s) infinite}
+.modal .card.shbreak{animation:shbreak .6s ease-out}
+.shwrap{margin:10px 0;text-align:left}.shtrial{border:1px solid #f5c542;border-radius:10px;padding:10px;margin-top:8px}.shkind{font-size:12px;color:#f5c542}.shtrial .btn{width:100%;margin-top:8px}.shtrial summary{cursor:pointer;margin-top:4px}
+@keyframes shglow{0%,100%{box-shadow:0 0 6px rgba(245,197,66,.18)}50%{box-shadow:0 0 16px rgba(245,197,66,.4)}}
+@keyframes shsweep{0%{transform:translateX(-140%) skewX(-18deg)}45%,100%{transform:translateX(340%) skewX(-18deg)}}
+@keyframes shin{from{transform:translateY(24px) scale(.96);opacity:0}}
+@keyframes shpulse{0%,100%{box-shadow:0 0 0 2px rgba(143,220,255,.8),0 0 6px 2px rgba(143,220,255,.25)}50%{box-shadow:0 0 0 3px #8fdcff,0 0 14px 5px rgba(143,220,255,.5)}}
+@keyframes shbreak{0%{box-shadow:0 0 0 0 #8fdcff}15%{transform:translateX(-5px)}30%{transform:translateX(4px)}45%{transform:translateX(-2px)}60%{transform:none}100%{box-shadow:0 0 0 24px rgba(143,220,255,0)}}
+@media (prefers-reduced-motion:reduce){.card.shiny,.card.shiny::after,.shld .ringw,.modal .card.shin,.modal .card.shbreak{animation:none}}
+.card.lgd{position:relative;overflow:hidden;margin:10px 0;background:linear-gradient(150deg,#26103f,#140a24);border-color:#9b5cff;color:#f1e8ff;animation:lgglow 4s ease-in-out var(--shd,0s) infinite}
+.card.lgd .mu{color:#c3aee6}.card.lgd .btn.alt{color:#f1e8ff}.lgk{color:#c9a2ff;font-size:13px}
+.card.lgd::before,.card.lgd::after{content:"✦";position:absolute;right:16px;top:10px;color:#c9a2ff;pointer-events:none;animation:lgspark 4s ease-in-out var(--shd,0s) infinite}.card.lgd::after{right:48px;top:36px;font-size:10px;animation-name:lgspark2}
+@keyframes lgglow{0%,100%{box-shadow:0 0 8px rgba(155,92,255,.3)}50%{box-shadow:0 0 22px rgba(155,92,255,.65)}}
+@keyframes lgspark{0%,100%{opacity:.2;transform:translateY(3px)}50%{opacity:1;transform:translateY(-3px)}}
+@keyframes lgspark2{0%,100%{opacity:1}50%{opacity:.15;transform:translateY(-5px)}}
+@media (prefers-reduced-motion:reduce){.card.lgd,.card.lgd::before,.card.lgd::after{animation:none}}
 </style>
 </head>
 <body>
@@ -768,6 +787,35 @@ function makeSide(t){
   const a=S.attrs.find(z=>z.name===t.attr);
   return{id:uid(),tid:t.id,text:t.text.replace('{n}',tr.n!=null?tr.n:''),diff:tr.d,attr:a?a.id:null,keep:!!t.keep,day:today(),done:false,doneDay:null};
 }
+/* ---- Legendary side quests: very rare, stay until done or given up ---- */
+const LEGENDS=[
+ ["The Sunrise Expedition","Wake before dawn and watch the sunrise from a beautiful viewpoint.","Vitality"],
+ ["The Ocean Quest","Sit by the sea or other water for an hour with no headphones.","Vitality"],
+ ["The Coastal Collection","Watch a sunset from a coastal spot that is new to you.","Vitality"],
+ ["The 24-Hour Tourist","Spend a whole day exploring your own city like a tourist.","Charisma"],
+ ["The Traditional Experience","Explore a Moroccan city using recommendations from locals.","Connection"],
+ ["The Short Film","Make a short film in 24 hours.","Intelligence"],
+ ["The Silent Film","Make a short film with no dialogue at all.","Intelligence"],
+ ["The Animation Project","Make a short animation.","Intelligence"],
+ ["The Personal Documentary","Make a documentary about your life.","Connection"],
+ ["The Handmade Invention","Invent a board game and play it once.","Intelligence"],
+ ["The Game Designer","Design an original video game idea.","Intelligence"],
+ ["The One-Day Entrepreneur","Invent a small product or service in a day.","Charisma"],
+ ["The Forgotten Project","Finish a project you abandoned months ago, or start a new idea.","Discipline"],
+ ["The Time Capsule","Fill a capsule with objects and memories from your life now.","Connection"],
+ ["The Homemade Present","Paint something to give to someone. Done once it is painted.","Connection"],
+ ["The Mystery Roulette","Write 10 adventures on paper, draw one and do it within 7 days.","Discipline"],
+ ["The Alien Journal","Record daily details like an excited alien studying a human.","Intelligence"],
+ ["The Modern Hermit","Spend a full day without modern entertainment.","Discipline"]];
+let lgAsk=null;
+function legendStart(){if(!S.legend)S.legend={a:null,done:[]};const free=LEGENDS.filter(q=>!S.legend.done.includes(q[0]));const q=pick(free.length?free:LEGENDS);S.legend.a={n:q[0],d:q[1],s:q[2],day:today()}}
+function legendHTML(){const q=S.legend&&S.legend.a;if(!q)return '';
+  return `<div class="card lgd"><div class="lgk">✦ Legendary quest</div><b>${q.n}</b><div>${q.d}</div><div class="mu">+100 ${q.s} XP and a trophy. No time limit. Stay safe: go in safe places and tell someone.</div><div class="two"><button class="btn" data-lg="done">${lgAsk==='done'?'Tap again: done':'I did it'}</button><button class="btn alt" data-lg="quit">${lgAsk==='quit'?'Tap again to give up':'Give up'}</button></div></div>`}
+async function lgAct(D){const q=S.legend&&S.legend.a;if(!q)return;
+  if(lgAsk!==D.lg){lgAsk=D.lg;render();return}lgAsk=null;S.legend.a=null;
+  if(D.lg==='done'){const a=S.attrs.find(x=>x.name===q.s);S.legend.done.push(q.n);if(!S.trophies)S.trophies=[];S.trophies.push({name:q.n,date:today()});
+    addXP(100,'Legendary quest',null,a&&a.id,q.n,'quest');await save();render();celebrate('+100','Legendary!',q.n);return}
+  await save();render()}
 function syncSide(){
   const sd=S.side,t=today(),c=S.sideCfg;let ch=false;
   const n0=sd.items.length;
@@ -779,6 +827,7 @@ function syncSide(){
     if(c.on&&lib.length&&room>0){
       let n=0;if(Math.random()<Math.min(c.max,c.base+c.step*sd.miss)){n=1;if(Math.random()<c.second)n=2}
       n=Math.min(n,room);
+      if(n&&!(S.legend&&S.legend.a)&&Math.random()<.03){legendStart();n--}
       if(n){
         sd.miss=0;let pool=lib.filter(x=>!sd.recent.includes(x.id));if(pool.length<n)pool=lib;const used=[];
         for(let k=0;k<n;k++){
@@ -1117,6 +1166,8 @@ const SIC={char:'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 
 // ---------- admin codes ----------
 let admAsk=null,admMsg='';
 const ADMIN_CODES={
+  'legendary quest':()=>{legendStart();save();admMsg='A legendary quest appeared. Find it on Home.'},
+  'shiny boss':()=>{S.boss=makeShiny(genBoss());bossOpen=false;save();admMsg='A shiny boss appeared. Find it on Home.'},
   reset00:()=>{admAsk='reset'},
   'shit i forgot':()=>{const k=S.notes.filter(n=>n.locked).length;S.notes.forEach(n=>{n.locked=false});S.notesPw=null;ntUnlocked=false;save();admMsg=k?`Done. ${k} locked note${k>1?'s are':' is'} now normal, and the password was removed.`:'Done. No notes were locked. The password was cleared.'}
 };
@@ -2420,7 +2471,7 @@ function bossData(b){   // what you did since THIS mini-boss appeared
   o.spread=Object.values(o.xpA).filter(v=>v>0).length;o.review=d.review&&!ba.review?1:0;return o;
 }
 function bossProg(b){const d=bossData(b);return b.reqs.map(r=>{const v=Math.max(0,reqVal(r,d)-(r.off||0));return{r,v,f:Math.min(1,v/r.t)}})}
-const bossHP=b=>b.status==='defeated'?0:Math.max(0,Math.min(100,Math.round(bossProg(b).reduce((t,x)=>t+x.r.w*(1-x.f),0)*10)/10));
+const bossHP=b=>b.status==='defeated'?0:shut(b)?100:Math.max(0,Math.min(100,Math.round(bossProg(b).reduce((t,x)=>t+x.r.w*(1-x.f),0)*10)/10));
 
 // Targets are scaled from your last two weeks (or from your quest list when there is no history yet)
 function bossCtx(){
@@ -2509,7 +2560,7 @@ const HEAL={
  routine:{when:'any day with nothing done',need:1,bad:d=>!d.q,add:['days',null,1]}};
 function healDay(t,sk){const d={xp:0,q:0,has:false},a={};for(const e of S.ledger){if(!['quest','correction','checkin','goal','study'].includes(e.type)||ld(e)!==t)continue;d.xp+=e.amount;if(e.type==='quest')d.q++;if(e.type==='correction')d.q--;if(e.attr)a[e.attr]=(a[e.attr]||0)+e.amount}
   const on=Object.keys(a).filter(k=>a[k]>0);d.n=on.length;d.has=!!sk&&S.attrs.some(x=>sk.includes(x.name)&&on.includes(x.id));return d}
-function bossHeal(b){const H=HEAL[b.theme],end=addD(today(),-1);if(!H)return false;
+function bossHeal(b){const H=HEAL[b.theme],end=addD(today(),-1);if(!H||shut(b))return false;
   if(!b.chk){b.chk=end;b.bad=0;return true}
   if(b.chk>=end)return false;
   for(let t=addD(b.chk,1);t<=end;t=addD(t,1)){
@@ -2523,17 +2574,52 @@ function bossHeal(b){const H=HEAL[b.theme],end=addD(today(),-1);if(!H)return fal
       const r={id:uid(),k,attr:k==='skillq'?a.id:null,t:amt,w:15,heal:true};r.off=reqVal(r,bossData(b));b.reqs.push(r);b.heals=(b.heals||0)+1}
   }
   b.chk=end;return true}
+/* ---- Shiny boss: a shield that only a special trial breaks ---- */
+const TRIALS={
+ dare:[
+  ["The Kindness Conspiracy","Dare","Do five secret acts of kindness in one day.","Small ones count. The point is that nobody has to know it was you."],
+  ["The Other Hand","Dare","Write with your non-dominant hand for a day.","Only for things that do not matter. No exams or official papers."],
+  ["The Fear Confrontation","Dare","Do something safe that fear made you avoid.","Choose something that helps you grow, never something dangerous."],
+  ["The Time Mirror","Dare","Ask three people what they would tell their younger selves.","Write down the three answers."],
+  ["The Interview","Dare","Ask an older person about their most interesting experiences.","A relative or someone you know. Listen more than you talk."],
+  ["The Digital Detox","Dare","One day with no scrolling or videos.","Talking with people is allowed."]],
+ adventure:[
+  ["The Unknown Streets","Adventure","Explore a neighbourhood you have never visited.","Go in daylight and tell someone where you are."],
+  ["The Photography Expedition","Adventure","Photograph a few simple things through your day.","Look for details you usually walk past."],
+  ["The Unusual Meal","Adventure","Cook with an ingredient you have never tried.","Check it is safe for you and anyone eating it."],
+  ["The Life Soundtrack","Adventure","Make a playlist for a movie about your life.","Include an opening song, a turning point and the credits."],
+  ["The Movie Recreation","Adventure","Recreate favourite movie scenes in photos.","Use what you have at home. No dangerous stunts."],
+  ["The 10 DH Challenge","Adventure","Spend an afternoon out with only 10 DH.","See how creative you can be. Keep a way to get home."],
+  ["The Future Letter","Adventure","Write a letter to open in five years.","Already wrote one and have not read it? Add to it."]]};
+let shyAsk=null,shySeen=null;
+const shut=b=>b&&b.shiny&&!b.broken&&b.status==='active';
+function makeShiny(b){b.shiny=true;b.broken=false;b.name='Gilded '+b.name.replace(/^The /,'');b.color='#f5c542';b.intro='Gold does not scratch. Earn your first hit.';b.reward*=3;b.rage=0;
+  const d=pick(TRIALS.dare),a=pick(TRIALS.adventure);b.trials=Math.random()<.5?[d,a]:[pick([d,a])];b.pickable=b.trials.length>1;S.shinyGap=0;return b}
+function spawnBoss(prev){const last=(S.bossHist||[]).slice(-1)[0];if(prev)return genBoss(prev);S.shinyGap=(S.shinyGap||0)+1;
+  return !(last&&last.shiny)&&(Math.random()<.1||S.shinyGap>=12)?makeShiny(genBoss()):genBoss()}
+function breakShield(b){const C=bossCap();
+  for(const r of b.reqs){if(r.k==='counter')r.from=today();r.off=0;r.off=reqVal(r,bossData(b));
+    const cap=r.k==='quests'?C.quests:r.k==='xp'?C.xp:r.k==='skillq'?C.skillq(r.attr):r.k==='days'||r.k==='counter'?C.days-(r.off?1:0):null;
+    r.t=Math.ceil(r.t*(r.k==='review'?1:1.2));if(cap!=null)r.t=Math.max(1,Math.min(r.t,Math.floor(cap)))}
+  b.broken=true;b.chk=today();b.bad=0;b.justBroke=true}
+function shinyReward(b){if(!S.trophies)S.trophies=[];S.trophies.push({name:b.name,date:today()});if(!S.titles.includes('Shiny Hunter'))S.titles.push('Shiny Hunter');S.streak.saver=1}
+function trialHTML(b){return `<div class="shwrap"><b>Shield up</b><div class="mu">Normal quests do not count yet. ${b.pickable?'Choose one trial to break it.':'Complete this trial to break it.'}</div>
+  ${b.trials.map((t,i)=>`<div class="shtrial"><div class="shkind">${t[1]}</div><b>${t[0]}</b><div>${t[2]}</div><details><summary>Read more</summary><div class="mu">${t[3]}</div></details><button class="btn" data-shy="done" data-id="${i}">${shyAsk===i?'Tap again: I really did it':'I did it'}</button></div>`).join('')}</div>`}
+async function shyAct(D){const b=S.boss;
+  if(D.shy==='wear'){S.character.title='Shiny Hunter'}
+  else if(shut(b)){const i=Number(D.id);if(shyAsk!==i){shyAsk=i;keepMs('bossov',render);return}shyAsk=null;breakShield(b)}
+  await save();keepMs('bossov',render)}
 function syncBoss(){
   const wk=weekKey();let ch=false,rev=null;if(!S.bossHist)S.bossHist=[];
   if(S.boss&&S.boss.week!==wk){
-    S.bossHist.push({name:S.boss.name,theme:S.boss.theme,rank:S.boss.rank,week:S.boss.week,status:S.boss.status==='defeated'?'defeated':'escaped'});S.bossHist=S.bossHist.slice(-60);
-    if(S.boss.status!=='defeated'&&S.pun.on&&S.pun.revenge&&!S.pun.paused)rev=S.boss;   // it escaped: it comes back stronger
+    S.bossHist.push({name:S.boss.name,theme:S.boss.theme,rank:S.boss.rank,week:S.boss.week,shiny:S.boss.shiny,status:S.boss.status==='defeated'?'defeated':'escaped'});S.bossHist=S.bossHist.slice(-60);
+    if(S.boss.status!=='defeated'&&!S.boss.shiny&&S.pun.on&&S.pun.revenge&&!S.pun.paused)rev=S.boss;   // it escaped: it comes back stronger
     S.boss=null;ch=true;
   }
-  if(!S.boss&&today()>(S.firstDay||'0000')){S.boss=genBoss(rev);ch=true}   // nothing on your very first day
+  if(!S.boss&&today()>(S.firstDay||'0000')){S.boss=spawnBoss(rev);ch=true}   // nothing on your very first day
   const b=S.boss;
   if(b&&b.status==='active'&&bossHeal(b))ch=true;
-  if(b&&b.status==='active'&&bossHP(b)<=0){b.status='defeated';b.defeatedOn=today();S.stats.bossWins++;if(b.rank==='Legend')S.stats.legendWins++;if(b.rage)S.stats.revengeWins++;addXP(b.reward,'Mini-boss: '+b.name,null,null,'Weekly mini-boss defeated','boss');ch=true}
+  if(b&&b.status==='active'&&bossHP(b)<=0){b.status='defeated';b.defeatedOn=today();if(b.shiny)shinyReward(b);S.stats.bossWins++;if(b.rank==='Legend')S.stats.legendWins++;if(b.rage)S.stats.revengeWins++;addXP(b.reward,'Mini-boss: '+b.name,null,null,'Weekly mini-boss defeated','boss');ch=true}
   return ch;
 }
 const bossLeft=b=>{const n=diff(today(),addD(b.week,6));return n<=0?'last day':(n+1)+' days left'};
@@ -2544,15 +2630,16 @@ function ringHTML(b,hp,size,id){
 }
 function bossCardHTML(){
   const b=S.boss,hp=bossHP(b),shown=(bossId===b.id&&bossShown!=null)?bossShown:hp;
-  return `<button class="card boss" id="bossopen" aria-label="Mini-boss ${esc(b.name)}, ${Math.round(hp)} percent health">${ringHTML(b,shown,60,'bossring')}<div style="min-width:0;flex:1"><div class="bn">${esc(b.name)}</div><div class="mu" id="bosssub">${bossSub(b,shown)}</div></div></button>`;
+  return `<button class="card boss ${b.shiny?'shiny':''} ${shut(b)?'shld':''}" id="bossopen" aria-label="Mini-boss ${esc(b.name)}, ${Math.round(hp)} percent health">${ringHTML(b,shown,60,'bossring')}<div style="min-width:0;flex:1"><div class="bn">${esc(b.name)}</div><div class="mu" id="bosssub">${bossSub(b,shown)}</div></div></button>`;
 }
 function bossHTML(){
-  const b=S.boss,hp=bossHP(b),prog=bossProg(b),canRe=b.status==='active',hist=(S.bossHist||[]).slice(-5).reverse();
-  return `<div class="ov c" id="bossov"><div class="modal"><div class="card" role="dialog" aria-label="Mini-boss">
+  const b=S.boss,hp=bossHP(b),prog=bossProg(b),canRe=b.status==='active'&&!b.shiny,hist=(S.bossHist||[]).slice(-5).reverse();
+  return `<div class="ov c" id="bossov"><div class="modal"><div class="card ${b.shiny?'shiny '+(shySeen!==b.id?(shySeen=b.id,'shin'):''):''} ${shut(b)?'shld':''} ${b.justBroke?(delete b.justBroke,'shbreak'):''}" role="dialog" aria-label="Mini-boss">
   <div style="display:flex;align-items:center;gap:14px">${ringHTML(b,hp,84)}<div style="min-width:0"><div style="font:600 19px var(--serif);overflow-wrap:anywhere">${esc(b.name)}</div><div class="mu">${b.rank} mini-boss${b.rage?` · Revenge ×${b.rage}`:''} · ${Math.round(hp)}% HP</div></div></div>
   <div class="mu" style="font-style:italic;margin:10px 0 4px">“${esc(b.intro)}”</div>
   ${HEAL[b.theme]?`<div class="mu" style="margin-bottom:6px"><b>Heals after:</b> ${HEAL[b.theme].when}${b.heals?` · healed ${b.heals}/2`:''}</div>`:''}
-  ${prog.map(({r,v,f})=>`<div class="reqrow ${f>=1?'ok':''}"><div class="top"><span class="t">${r.heal?'Extra: ':''}${reqText(r)}</span><b class="xp">${Math.min(v,r.t)}/${r.t}</b></div><div class="bar"><i style="width:${f*100}%"></i></div></div>`).join('')}
+  ${shut(b)?trialHTML(b):prog.map(({r,v,f})=>`<div class="reqrow ${f>=1?'ok':''}"><div class="top"><span class="t">${r.heal?'Extra: ':''}${reqText(r)}</span><b class="xp">${Math.min(v,r.t)}/${r.t}</b></div><div class="bar"><i style="width:${f*100}%"></i></div></div>`).join('')}
+  ${b.shiny?`<div class="shwrap mu">${b.broken?'Shield broken. Your quests hurt it now.<br>':''}Shiny reward: triple XP, a golden trophy, the Shiny Hunter title and a streak saver. If it escapes, it never returns.</div>`:''}${(S.trophies||[]).length?`<div class="shwrap"><b>Trophies</b>${S.trophies.map(t=>`<div class="mu">✦ ${esc(t.name)} · ${short(t.date)}</div>`).join('')}<button class="btn alt" data-shy="wear">Wear Shiny Hunter title</button></div>`:''}
   <div class="mu" style="margin:10px 0">${b.status==='defeated'?`Defeated · +${b.reward} XP claimed`:`Reward: +${b.reward} XP · ${bossLeft(b)}`}. A mini-boss that gets away never costs you anything.</div>
   ${canRe?(bossAsk?`<div class="card" style="margin:0 0 8px;border-color:var(--red2)"><div style="margin-bottom:8px"><b>Respawn a new mini-boss?</b></div><div class="mu" style="margin-bottom:10px">This mini-boss disappears together with the damage you dealt to it. The new one starts at full health and only counts what you do from now on.</div><button class="btn" id="bossyes">Yes, respawn</button><button class="btn alt" id="bossno">Keep this one</button></div>`:'<button class="btn alt" id="bossreroll">Respawn a new mini-boss</button>'):''}
   ${hist.length?`<div class="mu" style="margin:6px 0 2px">Past mini-bosses</div>${hist.map(h=>`<div class="row"><span>${esc(h.name)}</span><span class="${h.status==='defeated'?'xp':'mu'}">${h.status==='defeated'?'Defeated':'Escaped'}</span></div>`).join('')}`:''}
@@ -2598,6 +2685,7 @@ function celebrate(lv,title='Level up!',sub=''){
   ov.onclick=()=>ov.remove();document.body.appendChild(ov);setTimeout(()=>ov.remove(),2600);
 }
 function afterRender(){
+  if(!bossOpen)shySeen=null;document.documentElement.style.setProperty('--shd',-(Date.now()%4000)/1000+'s');
   const ad=$('admcode');if(ad&&!$('iconcred'))(ad.closest('.card')||ad.parentNode).insertAdjacentHTML('afterend','<div id="iconcred" class="mu" style="font-size:11px;text-align:center;margin:12px 0">Boss icons: game-icons.net (CC BY 3.0), hydra from Rpg-Awesome.</div>');
   const app=$('app');
   if(tabAnim){app.classList.remove('tabfade');void app.offsetWidth;app.classList.add('tabfade');tabAnim=false}
@@ -2629,12 +2717,14 @@ function render(){
     h=`<button class="card hd" id="charopen" aria-label="Open character details"><div class="lv">${l}</div><div class="who"><div class="nm">${esc(S.character.name)} <span class="mu">· <span class="ttl" data-ttl="1" style="color:${titleColor(S.character.title)}">${esc(S.character.title)}</span></span></div>
     <div class="bar"><i data-bar="hd" data-lvl="${l}" data-to="${r/n*100}" style="width:${r/n*100}%"></i></div><div class="mu">${r} / ${n} XP</div></div><span class="stk" role="img" aria-label="${S.streak.count} day streak, streak saver ${S.streak.saver?'ready':'not available'}"><span class="fl ${S.streak.count>0?'on':''}"><svg viewBox="0 0 24 24" aria-hidden="true">${FLAME}</svg><b>${S.streak.count}</b></span><span class="sv ${S.streak.saver?'on':''}"><svg viewBox="0 0 24 24" aria-hidden="true">${SNOW}</svg></span></span></button>${S.boss?bossCardHTML():''}
     ${missedHTML()}<div class="hrow"><h2>Today</h2><button class="plus" id="sqplus" aria-label="Add a side quest">+</button></div>${daily.map(q=>questRow(q,1)).join('')||'<div class="empty">No daily quests yet. Add one in Quests.</div>'}
+    ${legendHTML()}
     ${S.side.items.length?`<h2>Side quests</h2>${S.side.items.map(sideRow).join('')}`:''}
     ${goalsHome()}${rem.length?`<h2>Reminders</h2>${rem.map(remCard).join('')}`:''}
     <h2>This week</h2>${weekly.map(q=>questRow(q,1)).join('')||'<div class="empty">No weekly quests yet.</div>'}${charOpen?charHTML():''}${bossOpen?bossHTML():''}${sqAdd?sqModalHTML():''}${arsOpen?arsHTML():''}`;
   }
   if(tab==='quests'){
     const qHTML=`${qOpen?qFormHTML():`<div class="two"><button class="btn" id="qopen">Add quest</button><button class="btn alt" id="qre">${reorder?'Done':'Reorder'}</button></div>`}
+    ${legendHTML()}
     ${S.side.items.length?`<h2 style="margin-top:4px">Side quests</h2>${S.side.items.map(i=>`<div style="display:flex;align-items:center"><div style="flex:1;min-width:0">${sideRow(i)}</div>${delBtns(i.id,'sdel')}</div>`).join('')}<h2>All quests</h2>`:''}
     <div id="qlist">${S.quests.map(q=>reorder?reorderRow(q):`<div style="display:flex;align-items:center"><div style="flex:1;min-width:0">${questRow(q)}</div>${delBtns(q.id,'d')}</div>`).join('')}</div>`;
     h=`<h1>Quests</h1>${qTabs()}${qView==='g'?goalsView():qHTML}`;
@@ -2748,7 +2838,7 @@ document.addEventListener('change',async e=>{const el=e.target,f=el.dataset&&el.
   if(f==='m'){const [k,i]=el.dataset.k.split(':');x.m[k][i]=v}else (x||s)[f]=v;
   const r=$('stres');if(r){r.innerHTML=stResult();document.querySelectorAll('[data-k]').forEach(i=>i.placeholder=stPh(i.dataset.id,i.dataset.k))}
   await save()});
-const SEL='[data-stu],[data-skmask],#notesbtn,[data-nf],[data-n],[data-g],#gov,[data-wq],[data-tr],[data-ttl],[data-at],[data-eq],#arsclose,#arsov,#sqplus,#sqadd,#sqcancel,#sqov,[data-sqk],[data-cs],[data-ss],#ssback,[data-cr],#cryes,#crno,[data-punon],[data-pnrev],[data-pnfor],#pnsave,#pnfadd,[data-pnfd],#pausebtn,#bossyes,#bossno,[data-qk],[data-sdel],[data-sd],[data-sidetog],[data-dctog],#dcsave,#smopen,#smclose,#smgr,[data-smtg],[data-smed],[data-smdel],#smnew,#smrestore,#sedsave,#sedcancel,[data-sedkeep],#bossopen,#bossclose,#bossov,#bossreroll,[data-sk],#slv,[data-mv],#qre,[data-qs],[data-qd],[data-tm],[data-tem],#charopen,#charov,#charclose,[data-wk],[data-rt],#revopen,#saverev,#cancelrev,[data-th],#qopen,#qcancel,[data-pk],[data-yes],[data-no],[data-ownimp],#doimp,#noimp,[data-t],[data-tab],[data-d],[data-te],[data-day],[data-cm],[data-ee],[data-de],#add,#sn,#exp,#imp,#admgo,#admyes,#admno,#addev,#saveev,#cancelev';
+const SEL='[data-lg],[data-shy],[data-stu],[data-skmask],#notesbtn,[data-nf],[data-n],[data-g],#gov,[data-wq],[data-tr],[data-ttl],[data-at],[data-eq],#arsclose,#arsov,#sqplus,#sqadd,#sqcancel,#sqov,[data-sqk],[data-cs],[data-ss],#ssback,[data-cr],#cryes,#crno,[data-punon],[data-pnrev],[data-pnfor],#pnsave,#pnfadd,[data-pnfd],#pausebtn,#bossyes,#bossno,[data-qk],[data-sdel],[data-sd],[data-sidetog],[data-dctog],#dcsave,#smopen,#smclose,#smgr,[data-smtg],[data-smed],[data-smdel],#smnew,#smrestore,#sedsave,#sedcancel,[data-sedkeep],#bossopen,#bossclose,#bossov,#bossreroll,[data-sk],#slv,[data-mv],#qre,[data-qs],[data-qd],[data-tm],[data-tem],#charopen,#charov,#charclose,[data-wk],[data-rt],#revopen,#saverev,#cancelrev,[data-th],#qopen,#qcancel,[data-pk],[data-yes],[data-no],[data-ownimp],#doimp,#noimp,[data-t],[data-tab],[data-d],[data-te],[data-day],[data-cm],[data-ee],[data-de],#add,#sn,#exp,#imp,#admgo,#admyes,#admno,#addev,#saveev,#cancelev';
 document.addEventListener('click',async e=>{
   const t=e.target.closest(SEL);if(!t)return;const D=t.dataset;
   if(t.id==='doimp'){S=pendImp;pendImp=null;shownLevel=null;migrate();syncTheme();settle();await save();render()}
@@ -2794,6 +2884,8 @@ document.addEventListener('click',async e=>{
   else if(D.nf){noteFmt(D.nf)}
   else if(D.n){await noteAct(D)}
   else if(D.stu){await stAct(D)}
+  else if(D.shy){await shyAct(D)}
+  else if(D.lg){await lgAct(D)}
   else if(D.g){await goalAct(D)}
   else if(D.tr){await trAct(D)}
   else if(D.ttl){arsOpen=true;arsTab='t';popAnim=true;render()}
